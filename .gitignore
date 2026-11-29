@@ -1,0 +1,31 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Cargo.lock — committed, so NOT ignored.
+# We're a binary-adjacent library that must build reproducibly in CI; keep it.
+
+# IDE / editor
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Criterion benchmark output
+/criterion/
+**/target/criterion/
+
+# Coverage
+*.profraw
+*.profdata
+/coverage/
+tarpaulin-report.*
+
+# Local env
+.env
+.env.local
