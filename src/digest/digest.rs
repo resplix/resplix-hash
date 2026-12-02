@@ -15,7 +15,7 @@ pub const MAX_DIGEST_LEN: usize = 64;
 /// The internal buffer is bounded at [`MAX_DIGEST_LEN`]. XOF output that
 /// exceeds this is not supported by this type; see the `xof` module when it
 /// lands.
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Digest {
     algorithm: HashAlgorithm,
     bytes: [u8; MAX_DIGEST_LEN],
