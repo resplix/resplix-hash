@@ -88,18 +88,34 @@ missing_errors_doc = "allow"     # we document errors in prose, not per-fn
 module_name_repetitions = "allow" # `algorithm::HashAlgorithm` is fine
 must_use_candidate      = "allow" # we use #[must_use] explicitly where it matters
 
-[[bench]]
-name    = "one_shot"
-harness = false
+[[example]]
+name              = "basic_hash"
+required-features = ["std", "sha2"]
+
+[[example]]
+name              = "streaming"
+required-features = ["std", "sha2"]
+
+[[example]]
+name              = "batch_hash"
+required-features = ["std", "sha2"]
 
 [[bench]]
-name    = "streaming"
-harness = false
+name              = "one_shot"
+harness           = false
+required-features = ["std"]
 
 [[bench]]
-name    = "batch"
-harness = false
+name              = "streaming"
+harness           = false
+required-features = ["std"]
 
 [[bench]]
-name    = "algorithms"
-harness = false
+name              = "batch"
+harness           = false
+required-features = ["std"]
+
+[[bench]]
+name              = "algorithms"
+harness           = false
+required-features = ["std"]
