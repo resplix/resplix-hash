@@ -42,6 +42,12 @@ pub fn hash(algorithm: HashAlgorithm, input: &[u8]) -> Result<Digest, HashError>
         )));
     }
 
+    if out_len > MAX_DIGEST_LEN {
+        return Err(HashError::AdapterBug(format!(
+            "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"
+        )));
+    }
+
     hasher.hash_into(input, &mut buf[..out_len])?;
     Digest::new(algorithm, &buf[..out_len])
 }
