@@ -11,7 +11,6 @@ documentation = "https://docs.rs/resplix-hash"
 readme = "README.md"
 keywords = ["hash", "sha256", "blake3", "merkle", "digest"]
 categories = ["cryptography", "no-std"]
-publish = false
 
 [lib]
 name = "resplix_hash"
@@ -26,8 +25,6 @@ crc32c     = { version = "0.6", optional = true, default-features = false }
 rayon      = { version = "1.10", optional = true }
 serde = { version = "1.0", optional = true, default-features = false, features = ["derive", "alloc"] }
 thiserror  = { version = "1.0",  optional = true }
-hex-literal = "0.4"
-serde_json = "1.0"
 
 [dev-dependencies]
 hex        = "0.4"
@@ -49,7 +46,7 @@ default = []
 
 # --- Convenience bundle ---
 # Everything an application developer usually wants.
-full = ["std", "sha2", "blake3", "parallel", "serde"]
+full = ["std", "sha2", "sha3", "blake3", "checksum", "parallel", "serde"]
 
 # --- Platform ---
 std = [
@@ -71,7 +68,7 @@ checksum = ["dep:crc32c"]
 parallel = ["dep:rayon", "std"]
 
 # --- Serialization ---
-serde = ["dep:serde"]
+serde = ["dep:serde", "alloc"]
 
 # --- Internal-only feature gates (do not document as stable) ---
 # Used to compile individual adapter modules without pulling in the whole
