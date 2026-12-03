@@ -1,0 +1,5 @@
+// src/algorithms/blake3/mod.rs
+
+pub mod blake3;
+
+pub use blake3::Blake3Adapter;

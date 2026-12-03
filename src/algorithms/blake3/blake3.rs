@@ -1,0 +1,65 @@
+// src/algorithms/blake3/blake3.rs
+
+use crate::algorithm::id::HashAlgorithm;
+use crate::error::HashError;
+use crate::traits::extendable_output::ExtendableOutput;
+use crate::traits::fixed_output::FixedOutput;
+use crate::traits::hash_function::HashFunction;
+
+/// Adapter for BLAKE3.
+///
+/// BLAKE3 supports both fixed-output mode (default 32-byte digest) and
+/// extendable-output (XOF) mode. This adapter implements both traits:
+///
+/// - [`FixedOutput`] returns the standard 32-byte BLAKE3 digest, which is
+///   what `hash()` and `Hasher` use.
+/// - [`ExtendableOutput`] returns an arbitrary number of bytes, which is
+///   what the future `xof::hash_xof()` entry point will use.
+///
+/// The two are consistent: the first `N` bytes of the extended output
+/// equal the first `N` bytes of the fixed 32-byte output for `N <= 32`,
+/// and equal the `N`-byte extended output for `N > 32`. This is a
+/// defining property of BLAKE3 and is tested in `tests/vectors.rs`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Blake3Adapter;
+
+impl HashFunction for Blake3Adapter {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Blake3
+    }
+}
+
+impl FixedOutput for Blake3Adapter {
+    fn output_len(&self) -> usize {
+        // BLAKE3's default output length.
+        32
+    }
+
+    fn hash_into(&self, input: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 32, "Blake3Adapter::hash_into: wrong out length");
+        if out.len() != 32 {
+            return Err(HashError::AdapterBug(format!(
+                "Blake3Adapter::hash_into: expected 32-byte out, got {}",
+                out.len()
+            )));
+        }
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(input);
+        let mut reader = hasher.finalize_xof();
+        reader.fill(out);
+        Ok(())
+    }
+}
+
+impl ExtendableOutput for Blake3Adapter {
+    fn hash_xof_into(&self, input: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+        if out.is_empty() {
+            return Ok(());
+        }
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(input);
+        let mut reader = hasher.finalize_xof();
+        reader.fill(out);
+        Ok(())
+    }
+}
