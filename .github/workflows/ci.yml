@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --locked --no-default-features -- -D warnings
+      - run: cargo clippy --locked --no-default-features --features "alloc sha2 sha3 blake3 checksum serde" -- -D warnings
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+  feature-matrix:
+    name: Feature Matrix (${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features:
+          - "--no-default-features"
+          - "--no-default-features --features alloc"
+          - "--no-default-features --features sha2"
+          - "--no-default-features --features alloc,sha2"
+          - "--no-default-features --features alloc,sha3"
+          - "--no-default-features --features alloc,blake3"
+          - "--no-default-features --features alloc,checksum"
+          - "--no-default-features --features alloc,sha2,serde"
+          - "--no-default-features --features std,sha2"
+          - "--no-default-features --features std,sha2,parallel"
+          - "--features full"
+          - "--all-features"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked ${{ matrix.features }}
+
+  cross-platform:
+    name: Cross-Platform (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --all-features
+
+  examples-and-benches:
+    name: Examples & Benches
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked --examples --benches --features full
+      - run: cargo run --locked --example basic_hash --features "std sha2"
+      - run: cargo run --locked --example streaming --features "std sha2"
+      - run: cargo run --locked --example batch_hash --features "std sha2 parallel"
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build docs (no-default-features)
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --locked --no-deps --no-default-features
+      - name: Build docs (all-features)
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --locked --no-deps --all-features
+      - name: Run doctests
+        run: cargo test --locked --doc --all-features
