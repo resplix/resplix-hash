@@ -1,188 +1,180 @@
 # resplix-hash
 
-A modular, algorithm-agile hashing library for content-addressed storage,
+A modular, algorithm-agnostic hashing library for content-addressed storage,
 data integrity, Merkle trees, and distributed infrastructure.
 
-`resplix-hash` provides a consistent, `no_std`-capable Rust interface over
-established hashing algorithms, with explicit algorithm identity, optional
-domain separation embedded directly in `Digest`, streaming I/O helpers, XOF
-support, and parallel batch execution.
+`resplix-hash` wraps established Rust cryptographic and checksum crates behind
+a uniform, self-describing `Digest` type, streaming `Hasher`, domain-separated
+framing, XOF readers, and optional `rayon` batch parallelism — with strict
+feature gating and `no_std` support.
 
-> The goal is not to invent new cryptographic primitives. The goal is to
-> make established algorithms composable and reliable across infrastructure.
+## Highlights
 
-## Supported Algorithms
+- **Self-describing digests**: every `Digest` carries its `HashAlgorithm` and
+  optional `DomainTag`, serializing to `"<algorithm>:<hex>"` or
+  `"<algorithm>:<domain>:<hex>"`.
+- **Constant-time verification**: `verify()` compares digest bytes in constant
+  time and automatically honors any attached `DomainTag`.
+- **Streaming & I/O**: `Hasher`, `hash_reader`, and `hash_file` process
+  arbitrarily large inputs in fixed chunks without buffering.
+- **Domain separation & structured framing**: `hash_with_domain()` and
+  `hash_fields()` length-prefix tags and field boundaries to prevent
+  cross-protocol and concatenation collisions.
+- **Batch & parallel hashing**: `hash_batch()` and `hash_batch_parallel()`
+  produce byte-identical results across sequential and `rayon` execution.
+- **Zero-by-default footprint**: `default = []` compiles with `#![no_std]` and
+  `#![forbid(unsafe_code)]`, pulling in only the algorithms and platform layers
+  you enable.
 
-| Algorithm | Variant | Wire ID | Output | Cryptographic | XOF | Feature Flag |
-|---|---|---|---|---|---|---|
-| SHA-256 | `HashAlgorithm::Sha256` | `sha256` | 32 bytes | Yes | No | `sha2` |
-| SHA-512 | `HashAlgorithm::Sha512` | `sha512` | 64 bytes | Yes | No | `sha2` |
-| SHA3-256 | `HashAlgorithm::Sha3_256` | `sha3-256` | 32 bytes | Yes | No | `sha3` |
-| BLAKE3 | `HashAlgorithm::Blake3` | `blake3` | 32 bytes (extensible) | Yes | Yes | `blake3` |
-| CRC-32C | `HashAlgorithm::Crc32c` | `crc32c` | 4 bytes (big-endian) | **No** (checksum) | No | `checksum` |
+## Feature flags
 
-Cryptographic hashes and checksums serve different purposes. Query
-`algo.capabilities()` or `algo.metadata()` before using an algorithm in a
-security-sensitive path.
-
-## Feature Flags
-
-By default (`default = []`), `resplix-hash` builds in `no_std` mode with no
-algorithms enabled so consumers only compile what they explicitly request.
-
-| Feature | Enables | Notes |
+| Feature | Implies | Description |
 |---|---|---|
-| `default` | *(none)* | Pure `no_std` core types (`HashAlgorithm`, `Digest`, `Capabilities`, `traits`) |
-| `alloc` | `HashError` string variants, `hash`, `Hasher`, `encode`/`parse`, `domain`, `execution`, `xof` | Usable in `no_std + alloc` environments |
-| `std` | `alloc`, `io` (`hash_reader`, `hash_file`), `std::error::Error` impl | Standard library file and reader streaming |
-| `sha2` | `Sha256`, `Sha512` | Wraps the `sha2` crate |
-| `sha3` | `Sha3_256` | Wraps the `sha3` crate |
-| `blake3` | `Blake3` (fixed-output + XOF) | Wraps the `blake3` crate |
-| `checksum` | `Crc32c` | Wraps the `crc32c` crate |
-| `parallel` | `execution::hash_batch_parallel` | Implies `std`; uses `rayon` |
-| `serde` | `Serialize` / `Deserialize` for `Digest` | Implies `alloc`; serializes as canonical string |
-| `full` | `std`, `sha2`, `sha3`, `blake3`, `checksum`, `parallel`, `serde` | Recommended bundle for application code |
+| `default` | — | Bare `no_std` core (`HashAlgorithm`, `Capabilities`, `Digest`, `DomainTag`, `HashError`) with no enabled algorithms or allocations. |
+| `alloc` | — | Enables `Digest` encoding/parsing (`encode`, `parse`), `hash`, `verify`, `Hasher`, `hash_batch`, `xof`, and `hash_with_domain`. |
+| `std` | `alloc` | Enables `hash_file`, `hash_reader`, `std::error::Error` for `HashError`, and `std` support in algorithm crates. |
+| `sha2` | `dep:sha2` | Enables `HashAlgorithm::Sha256` and `HashAlgorithm::Sha512`. |
+| `sha3` | `dep:sha3` | Enables `HashAlgorithm::Sha3_256`. |
+| `blake3` | `dep:blake3` | Enables `HashAlgorithm::Blake3` (including `xof::hash_xof` and `xof::xof_reader`). |
+| `checksum` | `dep:crc32c` | Enables `HashAlgorithm::Crc32c` (non-cryptographic integrity checksum). |
+| `parallel` | `dep:rayon`, `std` | Enables `execution::hash_batch_parallel`. |
+| `serde` | `dep:serde`, `alloc` | Implements string `Serialize` / `Deserialize` for `Digest` and `DigestId`. |
+| `full` | `std`, `sha2`, `sha3`, `blake3`, `checksum`, `parallel`, `serde` | Convenience bundle enabling all algorithms, `std`, `parallel`, and `serde`. |
 
-Add `resplix-hash` to `Cargo.toml`:
+## Installation
+
+Add `resplix-hash` to your `Cargo.toml` with the features you need:
+
+```toml
+[dependencies]
+resplix-hash = { version = "0.1", features = ["std", "sha2", "blake3"] }
+```
+
+Or enable everything:
 
 ```toml
 [dependencies]
 resplix-hash = { version = "0.1", features = ["full"] }
 ```
 
-## Quick Start
+## Quick start
 
-### One-Shot Hashing and Constant-Time Verification
+### One-shot hashing and constant-time verification
 
 ```rust
 use resplix_hash::{encode, hash, parse, verify, HashAlgorithm};
 
-let digest = hash(HashAlgorithm::Sha256, b"hello world").unwrap();
-let wire = encode(&digest);
-// "sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+fn main() -> Result<(), resplix_hash::HashError> {
+    let digest = hash(HashAlgorithm::Sha256, b"hello world")?;
+    let text = encode(&digest); // "sha256:b94d27b9..."
 
-let parsed = parse(&wire).unwrap();
-verify(b"hello world", &parsed).unwrap();
+    let parsed = parse(&text)?;
+    verify(b"hello world", &parsed)?;
+    Ok(())
+}
 ```
 
-### Incremental Streaming and Files
+### Streaming and file hashing
 
 ```rust
-use std::io::Cursor;
-use resplix_hash::{hash_reader, HashAlgorithm, Hasher};
+use resplix_hash::{hash_file, HashAlgorithm, Hasher};
 
-let mut hasher = Hasher::new(HashAlgorithm::Sha256).unwrap();
-hasher.update(b"hello ");
-hasher.update(b"world");
-let streamed = hasher.finalize().unwrap();
+fn main() -> Result<(), resplix_hash::HashError> {
+    let mut hasher = Hasher::new(HashAlgorithm::Blake3)?;
+    hasher.update(b"chunk one ");
+    hasher.update(b"chunk two");
+    let streamed = hasher.finalize()?;
 
-let mut cursor = Cursor::new(b"hello world");
-let from_reader = hash_reader(HashAlgorithm::Sha256, &mut cursor).unwrap();
-assert_eq!(streamed, from_reader);
+    // Or hash directly from disk in 64 KiB chunks:
+    // let file_digest = hash_file(HashAlgorithm::Blake3, "Cargo.toml")?;
+    assert_eq!(streamed.algorithm(), HashAlgorithm::Blake3);
+    Ok(())
+}
 ```
 
-### Domain-Separated Hashing & Self-Describing Wire Format
-
-`DomainTag` prevents cross-protocol collisions, and `hash_fields` frames each
-field with its length so `["a", "bc"]` never collides with `["ab", "c"]`.
-Domain-tagged digests embed their tag in the canonical three-segment wire
-format:
-
-```text
-Plain digest:         <algorithm>:<lowercase-hex>
-Domain-tagged digest: <algorithm>:<domain-tag>:<lowercase-hex>
-```
+### Domain-separated hashing and structured framing
 
 ```rust
-use resplix_hash::{
-    encode, hash_fields, hash_with_domain, parse, verify, DomainTag, HashAlgorithm,
-};
+use resplix_hash::{encode, hash_fields, hash_with_domain, parse, verify, DomainTag, HashAlgorithm};
 
-let file_tag = DomainTag::new("resplix.file.v1");
-let digest = hash_with_domain(HashAlgorithm::Sha256, &file_tag, b"file-bytes").unwrap();
+fn main() -> Result<(), resplix_hash::HashError> {
+    let file_tag = DomainTag::new("resplix.file.v1");
+    let digest = hash_with_domain(HashAlgorithm::Sha256, &file_tag, b"payload")?;
 
-// Serializes as "sha256:resplix.file.v1:<64 hex chars>"
-let wire = encode(&digest);
-let parsed = parse(&wire).unwrap();
-assert_eq!(parsed.domain(), Some(&file_tag));
-verify(b"file-bytes", &parsed).unwrap();
+    // Encodes as "sha256:resplix.file.v1:<hex>"
+    let wire = encode(&digest);
+    let restored = parse(&wire)?;
+    assert_eq!(restored.domain(), Some(&file_tag));
+    verify(b"payload", &restored)?;
 
-// Structured multi-field hashing
-let entry_tag = DomainTag::new("resplix.manifest-entry.v1");
-let entry = hash_fields(HashAlgorithm::Blake3, &entry_tag, &[b"path/to/file", b"payload"]).unwrap();
-assert_eq!(entry.domain(), Some(&entry_tag));
+    // Structured fields are length-prefixed independently:
+    let entry_tag = DomainTag::new("resplix.manifest-entry.v1");
+    let a = hash_fields(HashAlgorithm::Sha256, &entry_tag, &[b"a", b"bc"])?;
+    let b = hash_fields(HashAlgorithm::Sha256, &entry_tag, &[b"ab", b"c"])?;
+    assert_ne!(a, b);
+    Ok(())
+}
 ```
 
-### Extendable-Output Functions (XOF)
+### Batch hashing and extendable output (XOF)
 
 ```rust
-use resplix_hash::xof::{hash_xof, xof_reader};
+use resplix_hash::execution::hash_batch;
+use resplix_hash::xof::hash_xof;
 use resplix_hash::HashAlgorithm;
 
-let mut out = [0u8; 64];
-hash_xof(HashAlgorithm::Blake3, b"seed", &mut out).unwrap();
+fn main() -> Result<(), resplix_hash::HashError> {
+    let items: &[&[u8]] = &[b"alpha", b"beta", b"gamma"];
+    let digests = hash_batch(HashAlgorithm::Sha256, items)?;
+    assert_eq!(digests.len(), 3);
 
-let mut reader = xof_reader(HashAlgorithm::Blake3, b"seed").unwrap();
-let mut streamed = [0u8; 64];
-reader.fill(&mut streamed[..16]).unwrap();
-reader.fill(&mut streamed[16..]).unwrap();
-assert_eq!(out, streamed);
+    let mut key_material = [0u8; 64];
+    hash_xof(HashAlgorithm::Blake3, b"seed", &mut key_material)?;
+    Ok(())
+}
 ```
 
-### Batch and Parallel Execution
-
-```rust
-use resplix_hash::execution::{hash_batch, hash_batch_parallel};
-use resplix_hash::HashAlgorithm;
-
-let chunks: &[&[u8]] = &[b"chunk-1", b"chunk-2", b"chunk-3"];
-let seq = hash_batch(HashAlgorithm::Blake3, chunks).unwrap();
-let par = hash_batch_parallel(HashAlgorithm::Blake3, chunks).unwrap();
-assert_eq!(seq, par);
-```
-
-### Algorithm Capabilities
+### Policy checks via capabilities
 
 ```rust
 use resplix_hash::{Capabilities, Capability, HashAlgorithm};
 
-assert!(HashAlgorithm::Sha256.capabilities().contains(Capability::Cryptographic));
-assert!(!HashAlgorithm::Crc32c.capabilities().contains(Capability::Cryptographic));
+let sha256_caps = HashAlgorithm::Sha256.capabilities();
+assert!(sha256_caps.contains(Capability::Cryptographic));
 
-let required = Capabilities::CRYPTOGRAPHIC | Capabilities::EXTENDABLE_OUTPUT;
-assert!(HashAlgorithm::Blake3.capabilities().supports_all(required));
+let crc_caps = HashAlgorithm::Crc32c.capabilities();
+assert!(!crc_caps.contains(Capability::Cryptographic));
+assert!(Capabilities::for_algorithm(HashAlgorithm::Blake3).contains(Capability::ExtendableOutput));
 ```
 
-## Examples & Benchmarks
+## Security notes
+
+- `HashAlgorithm::Crc32c` is a non-cryptographic checksum for accidental
+  corruption detection only. Check `AlgorithmMetadata::cryptographic` or
+  `Capabilities::contains(Capability::Cryptographic)` when enforcing policy.
+- `resplix-hash` uses `#![forbid(unsafe_code)]` and delegates all primitive
+  computations to established crates (`sha2`, `sha3`, `blake3`, `crc32c`).
+- See [SECURITY.md](SECURITY.md) for vulnerability reporting and security policy.
+
+## Development
+
+Run the full test suite and examples:
 
 ```bash
+cargo test --all-features
 cargo run --example basic_hash --features "std sha2"
 cargo run --example streaming --features "std sha2"
 cargo run --example batch_hash --features "std sha2 parallel"
-cargo run --example xof --features "std blake3"
-
-cargo bench --all-features
+cargo bench --features full
 ```
 
-## Security Considerations
-
-- **Checksums are not security primitives:** `HashAlgorithm::Crc32c` only detects
-  accidental corruption.
-- **Digests do not authenticate origin:** Applications needing authenticity must
-  combine hashing with a MAC, signature, or authenticated metadata.
-- **No `unsafe` code:** `#![forbid(unsafe_code)]` is enforced across the crate.
-
-See [SECURITY.md](SECURITY.md) for full details and vulnerability reporting.
-
-## Minimum Supported Rust Version (MSRV)
-
-Rust **1.75.0**. MSRV compatibility is verified in CI.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ## License
 
 Licensed under either of:
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT License ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT License ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.

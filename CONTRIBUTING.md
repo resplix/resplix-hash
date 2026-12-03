@@ -1,49 +1,51 @@
 # Contributing to `resplix-hash`
 
-Thank you for contributing to `resplix-hash`!
+Thank you for your interest in contributing! `resplix-hash` is infrastructure
+code where correctness, deterministic serialization, and clean feature gating
+matter most.
 
-## Development Setup
+## Development Prerequisites
 
-- Rust toolchain `>= 1.75` (MSRV) with `rustfmt` and `clippy` components (see `rust-toolchain.toml`).
-- Run the full test suite and doctests:
+- Rust toolchain matching or newer than the MSRV (`1.75`, see `Cargo.toml`)
+- `rustfmt` and `clippy` components (`rustup component add rustfmt clippy`)
 
-```bash
-cargo test --all-features
-cargo test --doc --all-features
-```
-
-- Check `no_std` and minimal feature combinations:
+## Running Checks Locally
 
 ```bash
-cargo check --no-default-features
-cargo test --no-default-features --features "alloc sha2"
-cargo test --features full
-```
-
-- Check formatting and lints (CI treats warnings as errors):
-
-```bash
+# Format & lint
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo clippy --no-default-features -- -D warnings
+
+# Run tests across key feature combinations
+cargo test --no-default-features
+cargo test --no-default-features --features "alloc sha2"
+cargo test --all-features
+
+# Build documentation cleanly
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 ```
 
-- Run Criterion benchmarks:
+## Guidelines
 
-```bash
-cargo bench --all-features
-```
+1. **No custom cryptography**: Do not implement hash primitives by hand; wrap
+   maintained, well-vetted crates behind `src/traits/` and feature gates.
+2. **Preserve `no_std` and `#![forbid(unsafe_code)]`**: Any code compiled
+   without `std` or `alloc` must continue to build under `--no-default-features`.
+3. **Wire format stability**: The `<algorithm>[:<domain>]:<lowercase-hex>`
+   format is a compatibility contract. Do not change existing golden vectors
+   without an explicit breaking version bump.
+4. **Tests & documentation**: Add known-answer or regression tests for every
+   new behavior or bug fix, and update `CHANGELOG.md` under `[Unreleased]`.
 
-## Architecture & Conventions
+## Pull Request Process
 
-- **No `unsafe` code:** `#![forbid(unsafe_code)]` is enforced crate-wide.
-- **No custom cryptography:** New algorithms should wrap established, audited Rust crates behind `src/traits/` and feature-gate them in `Cargo.toml`.
-- **`no_std` compatibility:** Core types (`HashAlgorithm`, `Capabilities`, `Digest`, `DomainTag::new`, `traits`) must compile with `--no-default-features`. Allocation-requiring paths use `alloc` (`#[cfg(feature = "alloc")]`), and filesystem/reader paths require `std` (`#[cfg(feature = "std")]`).
-- **Stable identifiers & wire formats:** Never alter `HashAlgorithm::as_str()` or the `<algo>:<hex>` / `<algo>:<domain>:<hex>` encoding without a breaking semver release.
-- **Tests:** Every new algorithm must include official known-answer vectors (`tests/vectors.rs`), streaming equivalence (`tests/streaming.rs`), golden serialization (`tests/serialization.rs`), and compatibility coverage (`tests/compatibility.rs`).
+1. Fork the repository and create a topic branch from `main`.
+2. Ensure all CI checks (`fmt`, `clippy`, feature matrix tests, `cargo doc`) pass.
+3. Open a pull request describing the motivation, design tradeoffs, and test
+   coverage.
 
-## Pull Request Checklist
+## License
 
-1. Format code with `cargo fmt`.
-2. Ensure `cargo clippy --all-targets --all-features -- -D warnings` passes cleanly.
-3. Ensure `cargo test --all-features` and `cargo test --doc --all-features` pass.
-4. Update `CHANGELOG.md` under `[Unreleased]` for user-facing changes.
+By contributing, you agree that your contributions will be dual-licensed under
+`MIT OR Apache-2.0`.

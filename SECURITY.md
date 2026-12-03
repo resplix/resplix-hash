@@ -6,29 +6,35 @@
 |---|---|
 | `0.1.x` | Yes |
 
-## Security Boundaries & Guarantees
+## Cryptographic & Integrity Boundaries
 
-`resplix-hash` wraps established cryptographic and checksum crates (`sha2`, `sha3`, `blake3`, `crc32c`) behind a uniform API. It does **not** implement cryptographic primitives from scratch and forbids `unsafe` code (`#![forbid(unsafe_code)]`).
-
-Keep the following boundaries in mind when integrating `resplix-hash`:
-
-1. **Checksums are not cryptographic hashes.**
-   `HashAlgorithm::Crc32c` has `AlgorithmMetadata::cryptographic == false` and lacks `Capability::Cryptographic`. Never use `Crc32c` to defend against intentional tampering or untrusted inputs; verify `algo.capabilities().contains(Capability::Cryptographic)` at policy boundaries.
-2. **A digest is not authentication.**
-   Plain and domain-separated digests provide integrity against accidental or unauthenticated modification only when the expected digest itself comes from a trusted source. Applications requiring authenticity must add a MAC, digital signature, or authenticated channel.
-3. **Constant-time verification.**
-   `resplix_hash::verify` compares digest bytes in constant time with respect to byte values to avoid leaking mismatch positions when verifying attacker-influenced digests.
-4. **Strict canonical parsing.**
-   `resplix_hash::parse` rejects uppercase hex, whitespace, empty or colon-containing domain tags, and unexpected lengths to prevent digest-malleability bugs in manifests.
+- **Algorithm delegation**: `resplix-hash` does not implement cryptographic
+  primitives from scratch. All hashing primitives are delegated to audited,
+  widely used Rust crates (`sha2`, `sha3`, `blake3`, `crc32c`).
+- **No `unsafe` code**: The crate enforces `#![forbid(unsafe_code)]` at the
+  crate root and in `[lints.rust]`.
+- **Non-cryptographic checksums**: `HashAlgorithm::Crc32c` is intended solely
+  for accidental corruption detection and **must not** be used for security
+  verification, content authenticity, or adversarial integrity checks. Use
+  `AlgorithmMetadata::cryptographic` or
+  `Capabilities::contains(Capability::Cryptographic)` to enforce policy.
+- **Constant-time verification**: `verify()` compares digest bytes in constant
+  time and automatically binds verification to both `Digest::algorithm()` and
+  any attached `Digest::domain()`.
+- **Strict parsing**: `parse()` rejects uppercase hex, whitespace, missing or
+  empty fields, and domain tags containing `':'`.
 
 ## Reporting a Vulnerability
 
-Please **do not** open a public GitHub issue for suspected security vulnerabilities.
+Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately to the repository maintainers via GitHub Security Advisories (or your organization's security contact) with:
+Instead, report security issues privately through GitHub Security Advisories
+for this repository (or contact the maintainers directly via the repository's
+private security reporting channel) with:
 
-- A description of the issue and affected crate version / feature flags.
-- Steps or a minimal test case to reproduce.
-- Any relevant impact assessment.
+1. A description of the vulnerability and affected feature flags/versions.
+2. Steps to reproduce or a minimal proof-of-concept test case.
+3. Any known mitigations or suggested fixes.
 
-We will acknowledge receipt within 72 hours and coordinate a fix and advisory before public disclosure.
+We aim to acknowledge reports within 48 hours and coordinate a fix and advisory
+before public disclosure.
