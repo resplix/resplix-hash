@@ -51,6 +51,7 @@ full = ["std", "sha2", "blake3", "parallel", "serde"]
 
 # --- Platform ---
 std = [
+    "alloc",
     "sha2?/std",
     "sha3?/std",
     "blake3?/std",
