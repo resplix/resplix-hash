@@ -1,5 +1,6 @@
 // src/digest/mod.rs
 
+#[allow(clippy::module_inception)]
 pub mod digest;
 pub mod digest_id;
 #[cfg(feature = "alloc")]

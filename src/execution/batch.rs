@@ -42,6 +42,7 @@ pub fn hash_batch(algorithm: HashAlgorithm, inputs: &[&[u8]]) -> Result<Vec<Dige
 /// Consumes `inputs` and hashes each element sequentially. The
 /// `Vec<&[u8]>` we build internally borrows from `inputs`; the borrow
 /// lives only for the duration of the call.
+#[allow(clippy::needless_pass_by_value)]
 pub fn hash_batch_owned(
     algorithm: HashAlgorithm,
     inputs: Vec<Vec<u8>>,

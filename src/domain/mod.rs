@@ -5,6 +5,7 @@
 //! Prevents cross-protocol collisions and disambiguates field
 //! boundaries. See [`DomainTag`] for the tag conventions.
 
+#[allow(clippy::module_inception)]
 pub mod domain;
 #[cfg(feature = "alloc")]
 pub mod framing;

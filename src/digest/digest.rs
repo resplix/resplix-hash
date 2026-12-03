@@ -138,9 +138,8 @@ impl core::fmt::Debug for Digest {
 /// Returns `None` for extendable-output algorithms.
 fn expected_fixed_len(algo: HashAlgorithm) -> Option<usize> {
     match algo {
-        HashAlgorithm::Sha256 => Some(32),
+        HashAlgorithm::Sha256 | HashAlgorithm::Sha3_256 => Some(32),
         HashAlgorithm::Sha512 => Some(64),
-        HashAlgorithm::Sha3_256 => Some(32),
         HashAlgorithm::Crc32c => Some(4),
         HashAlgorithm::Blake3 => None, // default 32, but extensible
     }

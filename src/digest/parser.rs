@@ -124,9 +124,8 @@ fn decode_hex_bytes(
 /// Hex length in characters for a given algorithm, when it's fixed.
 fn expected_hex_len_for(algo: HashAlgorithm) -> Option<usize> {
     match algo {
-        HashAlgorithm::Sha256 => Some(64),
+        HashAlgorithm::Sha256 | HashAlgorithm::Sha3_256 => Some(64),
         HashAlgorithm::Sha512 => Some(128),
-        HashAlgorithm::Sha3_256 => Some(64),
         HashAlgorithm::Crc32c => Some(8),
         HashAlgorithm::Blake3 => None, // default 32 (64 hex), extensible
     }

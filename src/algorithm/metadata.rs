@@ -19,6 +19,7 @@ pub enum OutputKind {
 /// This is separate from [`HashAlgorithm`] so that identity stays stable
 /// while metadata can be extended without churn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct AlgorithmMetadata {
     pub algorithm: HashAlgorithm,
     pub output: OutputKind,
@@ -31,7 +32,7 @@ pub struct AlgorithmMetadata {
 impl AlgorithmMetadata {
     pub const fn for_algorithm(algo: HashAlgorithm) -> Self {
         match algo {
-            HashAlgorithm::Sha256 => Self {
+            HashAlgorithm::Sha256 | HashAlgorithm::Sha3_256 => Self {
                 algorithm: algo,
                 output: OutputKind::Fixed { length: 32 },
                 cryptographic: true,
@@ -42,14 +43,6 @@ impl AlgorithmMetadata {
             HashAlgorithm::Sha512 => Self {
                 algorithm: algo,
                 output: OutputKind::Fixed { length: 64 },
-                cryptographic: true,
-                streaming: true,
-                keyed: false,
-                domain_separation: false,
-            },
-            HashAlgorithm::Sha3_256 => Self {
-                algorithm: algo,
-                output: OutputKind::Fixed { length: 32 },
                 cryptographic: true,
                 streaming: true,
                 keyed: false,
