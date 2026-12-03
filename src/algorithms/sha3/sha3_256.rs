@@ -46,3 +46,50 @@ impl FixedOutput for Sha3_256Adapter {
         Ok(())
     }
 }
+
+
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+
+#[derive(Debug)]
+pub struct Sha3_256Streaming {
+    inner: sha3::Sha3_256,
+}
+
+impl Sha3_256Streaming {
+    pub(crate) fn new() -> Self {
+        Self {
+            inner: sha3::Sha3_256::new(),
+        }
+    }
+}
+
+impl Update for Sha3_256Streaming {
+    fn update(&mut self, data: &[u8]) {
+        self.inner.update(data);
+    }
+}
+
+impl FixedFinalize for Sha3_256Streaming {
+    fn output_len(&self) -> usize {
+        32
+    }
+
+    fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 32, "Sha3_256Streaming::finalize_into: wrong out length");
+        if out.len() != 32 {
+            return Err(HashError::AdapterBug(format!(
+                "Sha3_256Streaming::finalize_into: expected 32-byte out, got {}",
+                out.len()
+            )));
+        }
+        let result = self.inner.finalize();
+        out.copy_from_slice(&result);
+        Ok(())
+    }
+}
+
+impl StreamingHasher for Sha3_256Streaming {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Sha3_256
+    }
+}

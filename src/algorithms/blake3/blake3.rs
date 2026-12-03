@@ -63,3 +63,50 @@ impl ExtendableOutput for Blake3Adapter {
         Ok(())
     }
 }
+
+
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+
+#[derive(Debug)]
+pub struct Blake3Streaming {
+    inner: blake3::Hasher,
+}
+
+impl Blake3Streaming {
+    pub(crate) fn new() -> Self {
+        Self {
+            inner: blake3::Hasher::new(),
+        }
+    }
+}
+
+impl Update for Blake3Streaming {
+    fn update(&mut self, data: &[u8]) {
+        self.inner.update(data);
+    }
+}
+
+impl FixedFinalize for Blake3Streaming {
+    fn output_len(&self) -> usize {
+        32
+    }
+
+    fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 32, "Blake3Streaming::finalize_into: wrong out length");
+        if out.len() != 32 {
+            return Err(HashError::AdapterBug(format!(
+                "Blake3Streaming::finalize_into: expected 32-byte out, got {}",
+                out.len()
+            )));
+        }
+        let mut reader = self.inner.finalize_xof();
+        reader.fill(out);
+        Ok(())
+    }
+}
+
+impl StreamingHasher for Blake3Streaming {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Blake3
+    }
+}

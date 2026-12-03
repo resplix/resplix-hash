@@ -40,3 +40,54 @@ impl FixedOutput for Sha256Adapter {
         Ok(())
     }
 }
+
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+
+/// Streaming hasher for SHA-256.
+///
+/// Created by [`crate::hash::dispatch_streaming`]; not part of the
+/// public API. Holds the `sha2::Sha256` state internally and feeds it
+/// bytes as they arrive.
+#[derive(Debug)]
+pub struct Sha256Streaming {
+    inner: sha2::Sha256,
+}
+
+impl Sha256Streaming {
+    pub(crate) fn new() -> Self {
+        Self {
+            inner: sha2::Sha256::new(),
+        }
+    }
+}
+
+impl Update for Sha256Streaming {
+    fn update(&mut self, data: &[u8]) {
+        self.inner.update(data);
+    }
+}
+
+impl FixedFinalize for Sha256Streaming {
+    fn output_len(&self) -> usize {
+        32
+    }
+
+    fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 32, "Sha256Streaming::finalize_into: wrong out length");
+        if out.len() != 32 {
+            return Err(HashError::AdapterBug(format!(
+                "Sha256Streaming::finalize_into: expected 32-byte out, got {}",
+                out.len()
+            )));
+        }
+        let result = self.inner.finalize();
+        out.copy_from_slice(&result);
+        Ok(())
+    }
+}
+
+impl StreamingHasher for Sha256Streaming {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Sha256
+    }
+}

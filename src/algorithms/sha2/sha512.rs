@@ -37,3 +37,50 @@ impl FixedOutput for Sha512Adapter {
         Ok(())
     }
 }
+
+
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+
+#[derive(Debug)]
+pub struct Sha512Streaming {
+    inner: sha2::Sha512,
+}
+
+impl Sha512Streaming {
+    pub(crate) fn new() -> Self {
+        Self {
+            inner: sha2::Sha512::new(),
+        }
+    }
+}
+
+impl Update for Sha512Streaming {
+    fn update(&mut self, data: &[u8]) {
+        self.inner.update(data);
+    }
+}
+
+impl FixedFinalize for Sha512Streaming {
+    fn output_len(&self) -> usize {
+        64
+    }
+
+    fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 64, "Sha512Streaming::finalize_into: wrong out length");
+        if out.len() != 64 {
+            return Err(HashError::AdapterBug(format!(
+                "Sha512Streaming::finalize_into: expected 64-byte out, got {}",
+                out.len()
+            )));
+        }
+        let result = self.inner.finalize();
+        out.copy_from_slice(&result);
+        Ok(())
+    }
+}
+
+impl StreamingHasher for Sha512Streaming {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Sha512
+    }
+}

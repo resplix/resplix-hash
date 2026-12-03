@@ -43,3 +43,49 @@ impl FixedOutput for Crc32cAdapter {
         Ok(())
     }
 }
+
+
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+
+#[derive(Debug)]
+pub struct Crc32cStreaming {
+    crc: u32,
+}
+
+impl Crc32cStreaming {
+    pub(crate) fn new() -> Self {
+        Self { crc: 0 }
+    }
+}
+
+impl Update for Crc32cStreaming {
+    fn update(&mut self, data: &[u8]) {
+        // `crc32c_append` computes the running CRC-32C given the previous
+        // value. This is exactly the streaming interface.
+        self.crc = crc32c::crc32c_append(self.crc, data);
+    }
+}
+
+impl FixedFinalize for Crc32cStreaming {
+    fn output_len(&self) -> usize {
+        4
+    }
+
+    fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        debug_assert_eq!(out.len(), 4, "Crc32cStreaming::finalize_into: wrong out length");
+        if out.len() != 4 {
+            return Err(HashError::AdapterBug(format!(
+                "Crc32cStreaming::finalize_into: expected 4-byte out, got {}",
+                out.len()
+            )));
+        }
+        out.copy_from_slice(&self.crc.to_be_bytes());
+        Ok(())
+    }
+}
+
+impl StreamingHasher for Crc32cStreaming {
+    fn algorithm(&self) -> HashAlgorithm {
+        HashAlgorithm::Crc32c
+    }
+}
