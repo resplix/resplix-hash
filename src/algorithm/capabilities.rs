@@ -105,6 +105,7 @@ impl Capabilities {
     }
 
     /// Return the union of `self` and `other`.
+    #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
