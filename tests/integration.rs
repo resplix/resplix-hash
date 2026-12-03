@@ -70,8 +70,8 @@ fn build_manifest(root: &Path, algo: HashAlgorithm) -> BTreeMap<String, String> 
 
 fn verify_manifest(root: &Path, manifest: &BTreeMap<String, String>) -> Result<(), String> {
     for (rel, encoded_digest) in manifest {
-        let expected: Digest = parse(encoded_digest)
-            .map_err(|e| format!("invalid manifest digest for {rel}: {e}"))?;
+        let expected: Digest =
+            parse(encoded_digest).map_err(|e| format!("invalid manifest digest for {rel}: {e}"))?;
         let full_path = root.join(rel);
         let bytes = fs::read(&full_path).map_err(|e| format!("failed to read {rel}: {e}"))?;
         verify(&bytes, &expected).map_err(|e| format!("verification failed for {rel}: {e}"))?;

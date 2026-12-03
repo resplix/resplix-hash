@@ -34,11 +34,7 @@ use crate::traits::extendable_output::ExtendableOutput;
 /// hash_xof(HashAlgorithm::Blake3, b"input", &mut out).unwrap();
 /// // out is now 100 deterministic pseudorandom bytes
 /// ```
-pub fn hash_xof(
-    algorithm: HashAlgorithm,
-    input: &[u8],
-    out: &mut [u8],
-) -> Result<(), HashError> {
+pub fn hash_xof(algorithm: HashAlgorithm, input: &[u8], out: &mut [u8]) -> Result<(), HashError> {
     // For XOF, the algorithm must implement ExtendableOutput. Only
     // BLAKE3 does, currently.
     match algorithm {
@@ -69,10 +65,7 @@ pub fn hash_xof(
 /// holds a finalized hash state). For large inputs, use `hash_xof` with
 /// a pre-allocated output buffer instead. A streaming-input XOF reader
 /// would require extending BLAKE3's API — not available today.
-pub fn xof_reader(
-    algorithm: HashAlgorithm,
-    input: &[u8],
-) -> Result<Box<dyn XofReader>, HashError> {
+pub fn xof_reader(algorithm: HashAlgorithm, input: &[u8]) -> Result<Box<dyn XofReader>, HashError> {
     match algorithm {
         #[cfg(feature = "blake3")]
         HashAlgorithm::Blake3 => Ok(Box::new(Blake3XofReader::new(input))),

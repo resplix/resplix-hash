@@ -10,8 +10,6 @@
 
 #![cfg(feature = "alloc")]
 
-#![cfg(feature = "alloc")]
-
 use resplix_hash::{hash, HashAlgorithm};
 
 // ---------------------------------------------------------------------------
@@ -139,8 +137,8 @@ fn blake3_matches_reference_crate() {
 #[cfg(feature = "blake3")]
 #[test]
 fn blake3_fixed_and_extendable_agree_on_first_32_bytes() {
-    use resplix_hash::traits::{ExtendableOutput, FixedOutput};
     use resplix_hash::algorithms::blake3::Blake3Adapter;
+    use resplix_hash::traits::{ExtendableOutput, FixedOutput};
 
     let adapter = Blake3Adapter;
     let input = b"the quick brown fox";

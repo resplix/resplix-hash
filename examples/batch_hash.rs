@@ -21,7 +21,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let par = resplix_hash::execution::hash_batch_parallel(HashAlgorithm::Sha256, items)?;
         assert_eq!(seq, par);
-        println!("parallel batch matched sequential batch ({} digests)", par.len());
+        println!(
+            "parallel batch matched sequential batch ({} digests)",
+            par.len()
+        );
     }
 
     Ok(())

@@ -31,10 +31,7 @@ use super::reader::hash_reader;
 ///
 /// let d = hash_file(HashAlgorithm::Sha256, "target/example.txt").unwrap();
 /// ```
-pub fn hash_file<P: AsRef<Path>>(
-    algorithm: HashAlgorithm,
-    path: P,
-) -> Result<Digest, HashError> {
+pub fn hash_file<P: AsRef<Path>>(algorithm: HashAlgorithm, path: P) -> Result<Digest, HashError> {
     let mut file = File::open(path)?;
     hash_reader(algorithm, &mut file)
 }

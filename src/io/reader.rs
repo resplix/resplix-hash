@@ -44,10 +44,7 @@ pub const DEFAULT_CHUNK_SIZE: usize = 64 * 1024;
 /// let mut cursor = Cursor::new(b"hello, world");
 /// let d = hash_reader(HashAlgorithm::Sha256, &mut cursor).unwrap();
 /// ```
-pub fn hash_reader<R: Read>(
-    algorithm: HashAlgorithm,
-    reader: &mut R,
-) -> Result<Digest, HashError> {
+pub fn hash_reader<R: Read>(algorithm: HashAlgorithm, reader: &mut R) -> Result<Digest, HashError> {
     hash_reader_with_chunk_size(algorithm, reader, DEFAULT_CHUNK_SIZE)
 }
 

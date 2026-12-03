@@ -4,7 +4,10 @@
 //! Run with:
 //!     cargo run --example xof --features "std blake3"
 
-use resplix_hash::{xof::{hash_xof, xof_reader}, HashAlgorithm};
+use resplix_hash::{
+    xof::{hash_xof, xof_reader},
+    HashAlgorithm,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = b"the quick brown fox";

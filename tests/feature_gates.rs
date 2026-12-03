@@ -12,9 +12,9 @@
 //!   cargo test --test feature_gates --features alloc,checksum
 //!   cargo test --test feature_gates --features full
 
-use resplix_hash::{HashAlgorithm, HashError};
 #[cfg(feature = "alloc")]
 use resplix_hash::hash;
+use resplix_hash::{HashAlgorithm, HashError};
 
 // ---------------------------------------------------------------------------
 // Disabled algorithms must produce AlgorithmNotEnabled, not panic, not
