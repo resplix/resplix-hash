@@ -73,7 +73,7 @@ pub fn hash_reader_with_chunk_size<R: Read>(
         match reader.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => hasher.update(&buf[..n]),
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
             Err(e) => return Err(HashError::from(e)),
         }
     }
