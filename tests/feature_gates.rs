@@ -177,3 +177,23 @@ fn metadata_is_available_without_algorithm_features() {
     assert!(!md.cryptographic);
     assert_eq!(md.output, OutputKind::Checksum { length: 4 });
 }
+
+
+#[cfg(feature = "sha2")]
+#[test]
+fn hasher_new_succeeds_when_enabled() {
+    let h = resplix_hash::Hasher::new(HashAlgorithm::Sha256).unwrap();
+    assert_eq!(h.algorithm(), HashAlgorithm::Sha256);
+}
+
+#[cfg(all(feature = "parallel", not(feature = "blake3")))]
+#[test]
+fn parallel_batch_blake3_disabled() {
+    let empty: &[&[u8]] = &[];
+    match resplix_hash::hash_batch_parallel(HashAlgorithm::Blake3, empty) {
+        Err(HashError::AlgorithmNotEnabled { algorithm }) => {
+            assert_eq!(algorithm, "blake3");
+        }
+        other => panic!("expected AlgorithmNotEnabled, got {:?}", other.map(|_| "Vec<Digest>")),
+    }
+}
