@@ -30,6 +30,10 @@ pub enum HashError {
 
     /// I/O error during streaming or file hashing.
     Io(String),
+
+    /// An adapter violated its contract. Indicates a bug in
+    /// `resplix-hash` itself, not a problem with the caller's input.
+    AdapterBug(String),
 }
 
 impl fmt::Display for HashError {
@@ -52,6 +56,7 @@ impl fmt::Display for HashError {
             }
             Self::VerificationFailed => write!(f, "digest verification failed"),
             Self::Io(msg) => write!(f, "I/O error: {msg}"),
+            Self::AdapterBug(msg) => write!(f, "adapter bug: {msg}"),
         }
     }
 }
