@@ -1,7 +1,11 @@
-# Configuration for `cargo-deny` (used in `.github/workflows/security.yml`).
+# cargo-deny configuration for resplix-hash
+
+[graph]
+all-features = true
 
 [advisories]
 version = 2
+yanked = "warn"
 
 [licenses]
 version = 2
@@ -17,10 +21,11 @@ allow = [
     "Unicode-DFS-2016",
     "Zlib",
 ]
+confidence-threshold = 0.8
 
 [bans]
 multiple-versions = "warn"
-wildcards = "allow"
+wildcards = "deny"
 
 [sources]
 unknown-registry = "deny"
