@@ -7,3 +7,4 @@ pub mod verify;
 pub use hasher::Hasher;
 pub use one_shot::hash;
 pub use verify::verify;
+mod dispatch_streaming;
