@@ -1,4 +1,4 @@
-// src/lib.rs (updated)
+// src/lib.rs
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
@@ -10,16 +10,14 @@ extern crate alloc;
 pub mod algorithm;
 pub mod digest;
 pub mod error;
-pub mod hash;
 pub mod traits;
-
-pub use algorithm::{AlgorithmMetadata, HashAlgorithm, OutputKind};
-pub use digest::Digest;
-pub use error::HashError;
-pub use hash::{hash, verify, Hasher};
 
 #[cfg(feature = "alloc")]
 pub mod hash;
+
+pub use algorithm::{AlgorithmMetadata, HashAlgorithm, OutputKind};
+pub use digest::{encode, encode_hex, parse, parse_hex, Digest, MAX_DIGEST_LEN};
+pub use error::HashError;
 
 #[cfg(feature = "alloc")]
 pub use hash::{hash, verify, Hasher};
