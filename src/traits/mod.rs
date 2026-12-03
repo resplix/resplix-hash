@@ -8,4 +8,7 @@ pub mod streaming;
 pub use extendable_output::ExtendableOutput;
 pub use fixed_output::FixedOutput;
 pub use hash_function::HashFunction;
-pub use streaming::{FixedFinalize, StreamingHasher, Update};
+pub use streaming::{FixedFinalize, Update};
+
+#[cfg(feature = "alloc")]
+pub use streaming::StreamingHasher;

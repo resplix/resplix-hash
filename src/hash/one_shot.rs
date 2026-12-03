@@ -1,5 +1,8 @@
 // src/hash/one_shot.rs
 
+use alloc::boxed::Box;
+use alloc::format;
+
 use crate::algorithm::id::HashAlgorithm;
 use crate::digest::digest::{Digest, MAX_DIGEST_LEN};
 use crate::error::HashError;
@@ -36,12 +39,6 @@ pub fn hash(algorithm: HashAlgorithm, input: &[u8]) -> Result<Digest, HashError>
     // Bounds check: the adapter is contractually obliged to honor
     // `output_len`, but a buggy adapter that reports >MAX_DIGEST_LEN would
     // cause a panic later. Convert to a clean error.
-    if out_len > MAX_DIGEST_LEN {
-        return Err(HashError::Io(format!(
-            "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"
-        )));
-    }
-
     if out_len > MAX_DIGEST_LEN {
         return Err(HashError::AdapterBug(format!(
             "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"

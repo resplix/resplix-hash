@@ -6,7 +6,11 @@
 //! boundaries. See [`DomainTag`] for the tag conventions.
 
 pub mod domain;
+#[cfg(feature = "alloc")]
 pub mod framing;
 
-pub use domain::{hash_fields, hash_with_domain, DomainTag};
+pub use domain::DomainTag;
+#[cfg(feature = "alloc")]
+pub use domain::{hash_fields, hash_with_domain};
+#[cfg(feature = "alloc")]
 pub use framing::framed_update;

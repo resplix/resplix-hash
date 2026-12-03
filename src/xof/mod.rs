@@ -11,6 +11,8 @@ pub mod reader;
 
 pub use reader::XofReader;
 
+use alloc::boxed::Box;
+
 use crate::algorithm::id::HashAlgorithm;
 use crate::error::HashError;
 use crate::traits::extendable_output::ExtendableOutput;

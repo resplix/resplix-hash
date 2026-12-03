@@ -1,5 +1,6 @@
 // src/algorithm/metadata.rs
 
+use super::capabilities::Capabilities;
 use super::id::HashAlgorithm;
 
 /// Whether the algorithm produces a fixed or variable-length output.
@@ -72,5 +73,10 @@ impl AlgorithmMetadata {
                 domain_separation: false,
             },
         }
+    }
+
+    /// Return the [`Capabilities`] bitset corresponding to this metadata.
+    pub const fn capabilities(self) -> Capabilities {
+        Capabilities::from_metadata(self)
     }
 }

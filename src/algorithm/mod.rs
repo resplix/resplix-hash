@@ -1,8 +1,9 @@
 // src/algorithm/mod.rs
 
+pub mod capabilities;
 pub mod id;
 pub mod metadata;
-pub mod capabilities; // empty for now; add when you define Capability flags
 
+pub use capabilities::{Capabilities, Capability};
 pub use id::HashAlgorithm;
 pub use metadata::{AlgorithmMetadata, OutputKind};

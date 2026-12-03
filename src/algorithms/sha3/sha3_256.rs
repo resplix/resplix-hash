@@ -34,10 +34,11 @@ impl FixedOutput for Sha3_256Adapter {
             "Sha3_256Adapter::hash_into: wrong out length"
         );
         if out.len() != 32 {
-            return Err(HashError::AdapterBug(format!(
-                "Sha3_256Adapter::hash_into: expected 32-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Sha3_256Adapter::hash_into",
+                32,
+                out.len(),
+            ));
         }
         let mut hasher = sha3::Sha3_256::new();
         hasher.update(input);
@@ -48,7 +49,9 @@ impl FixedOutput for Sha3_256Adapter {
 }
 
 
-use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+#[cfg(feature = "alloc")]
+use crate::traits::streaming::StreamingHasher;
+use crate::traits::streaming::{FixedFinalize, Update};
 
 #[derive(Debug)]
 pub struct Sha3_256Streaming {
@@ -77,10 +80,11 @@ impl FixedFinalize for Sha3_256Streaming {
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
         debug_assert_eq!(out.len(), 32, "Sha3_256Streaming::finalize_into: wrong out length");
         if out.len() != 32 {
-            return Err(HashError::AdapterBug(format!(
-                "Sha3_256Streaming::finalize_into: expected 32-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Sha3_256Streaming::finalize_into",
+                32,
+                out.len(),
+            ));
         }
         let result = self.inner.finalize();
         out.copy_from_slice(&result);
@@ -88,8 +92,20 @@ impl FixedFinalize for Sha3_256Streaming {
     }
 }
 
+#[cfg(feature = "alloc")]
 impl StreamingHasher for Sha3_256Streaming {
     fn algorithm(&self) -> HashAlgorithm {
         HashAlgorithm::Sha3_256
+    }
+
+    fn output_len(&self) -> usize {
+        FixedFinalize::output_len(self)
+    }
+
+    fn finalize_into_boxed(
+        self: alloc::boxed::Box<Self>,
+        out: &mut [u8],
+    ) -> Result<(), HashError> {
+        (*self).finalize_into(out)
     }
 }

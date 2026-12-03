@@ -1,6 +1,5 @@
 // src/hash/verify.rs
 
-use crate::algorithm::id::HashAlgorithm;
 use crate::digest::digest::Digest;
 use crate::error::HashError;
 
@@ -13,9 +12,10 @@ use super::one_shot::hash;
 /// mismatch occurs. This matters when the expected digest is
 /// attacker-influenced (e.g., a checksum supplied over a network channel).
 ///
-/// The algorithm is taken from `expected`, not supplied separately.
-/// Passing it in separately would invite bugs where the caller verifies
-/// against the wrong algorithm.
+/// Both the algorithm and any attached [`crate::DomainTag`] are taken
+/// from `expected`, not supplied separately. Passing them separately
+/// would invite bugs where the caller verifies against the wrong
+/// algorithm or domain.
 ///
 /// # Errors
 ///
@@ -25,7 +25,6 @@ use super::one_shot::hash;
 /// # Example
 ///
 /// ```rust,ignore
-/// # // Ignored until Stage 3.
 /// use resplix_hash::{hash, HashAlgorithm};
 /// use resplix_hash::hash::verify;
 ///
@@ -34,7 +33,10 @@ use super::one_shot::hash;
 /// verify(b"goodbye", &d).unwrap_err();
 /// ```
 pub fn verify(input: &[u8], expected: &Digest) -> Result<(), HashError> {
-    let actual = hash(expected.algorithm(), input)?;
+    let actual = match expected.domain() {
+        Some(tag) => crate::domain::hash_with_domain(expected.algorithm(), tag, input)?,
+        None => hash(expected.algorithm(), input)?,
+    };
     if constant_time_eq(actual.as_bytes(), expected.as_bytes()) {
         Ok(())
     } else {

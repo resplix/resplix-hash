@@ -2,22 +2,23 @@
 
 //! Parsing for [`Digest`] from the canonical text format.
 //!
-//! Strict by design: no whitespace trimming, no uppercase hex, no `0x`
-//! prefix, no alternate separators. If the input was written by
-//! [`super::encoding::encode`], it parses. If it wasn't, it probably
-//! doesn't — and the error message says why.
+//! Accepts both two-segment (`<algorithm>:<hex>`) and three-segment
+//! (`<algorithm>:<domain>:<hex>`) forms. Strict by design: no
+//! whitespace trimming, no uppercase hex, no `0x` prefix, no alternate
+//! separators.
 
 use crate::algorithm::id::HashAlgorithm;
-use crate::digest::digest::Digest;
+use crate::digest::digest::{Digest, MAX_DIGEST_LEN};
+use crate::domain::domain::DomainTag;
 use crate::error::HashError;
 
-/// Parse a canonical `<algorithm>:<hex>` digest.
+/// Parse a canonical `<algorithm>:<hex>` or `<algorithm>:<domain>:<hex>` digest.
 ///
 /// # Errors
 ///
 /// - [`HashError::MalformedDigest`] for any structural problem
-///   (no colon, empty algorithm, empty hex, odd hex length, non-hex
-///   character, wrong hex length for the algorithm).
+///   (no colon, empty algorithm, empty or invalid domain tag, empty hex,
+///   odd hex length, non-hex character, wrong hex length for the algorithm).
 /// - [`HashError::UnknownAlgorithm`] if the algorithm identifier is
 ///   not recognized.
 /// - [`HashError::AlgorithmMismatch`] is *not* produced here — it's for
@@ -26,12 +27,12 @@ use crate::error::HashError;
 /// # Example
 ///
 /// ```rust,ignore
-/// # use resplix_hash::parse;
+/// use resplix_hash::parse;
 /// let d = parse("sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08").unwrap();
 /// assert_eq!(d.algorithm(), resplix_hash::HashAlgorithm::Sha256);
 /// ```
 pub fn parse(s: &str) -> Result<Digest, HashError> {
-    let (algo_str, hex_str) = s.split_once(':').ok_or(HashError::MalformedDigest {
+    let (algo_str, rest) = s.split_once(':').ok_or(HashError::MalformedDigest {
         reason: "missing ':' separator",
     })?;
 
@@ -40,7 +41,7 @@ pub fn parse(s: &str) -> Result<Digest, HashError> {
             reason: "empty algorithm identifier",
         });
     }
-    if hex_str.is_empty() {
+    if rest.is_empty() {
         return Err(HashError::MalformedDigest {
             reason: "empty hex payload",
         });
@@ -48,33 +49,26 @@ pub fn parse(s: &str) -> Result<Digest, HashError> {
 
     let algorithm = HashAlgorithm::from_str(algo_str)?;
 
-    // Validate hex length before doing any per-character work, so we get
-    // the specific error before a potentially expensive scan.
-    let expected_len = expected_hex_len_for(algorithm);
-    if let Some(expected) = expected_len {
-        if hex_str.len() != expected {
-            return Err(HashError::MalformedDigest {
-                reason: "hex length does not match algorithm",
-            });
+    let (domain, hex_str) = match rest.rsplit_once(':') {
+        None => (None, rest),
+        Some((tag, hex)) => {
+            if hex.is_empty() {
+                return Err(HashError::MalformedDigest {
+                    reason: "empty hex payload",
+                });
+            }
+            let tag = DomainTag::try_from_str(tag)
+                .map_err(|reason| HashError::MalformedDigest { reason })?;
+            (Some(tag), hex)
         }
-    }
+    };
 
-    let byte_len = hex_str.len() / 2;
-    let mut bytes = [0u8; crate::digest::digest::MAX_DIGEST_LEN];
-    if byte_len > bytes.len() {
-        return Err(HashError::MalformedDigest {
-            reason: "hex payload exceeds MAX_DIGEST_LEN",
-        });
-    }
+    let (bytes, byte_len) = decode_hex_bytes(algorithm, hex_str)?;
 
-    let hex_bytes = hex_str.as_bytes();
-    for i in 0..byte_len {
-        let hi = hex_digit(hex_bytes[i * 2])?;
-        let lo = hex_digit(hex_bytes[i * 2 + 1])?;
-        bytes[i] = (hi << 4) | lo;
+    match domain {
+        None => Digest::new(algorithm, &bytes[..byte_len]),
+        Some(tag) => Digest::with_domain(algorithm, tag, &bytes[..byte_len]),
     }
-
-    Digest::new(algorithm, &bytes[..byte_len])
 }
 
 /// Parse only the hex portion, given an already-known algorithm.
@@ -82,6 +76,14 @@ pub fn parse(s: &str) -> Result<Digest, HashError> {
 /// Useful when a manifest declares its algorithm at the top and stores
 /// each digest as bare hex below.
 pub fn parse_hex(algorithm: HashAlgorithm, hex_str: &str) -> Result<Digest, HashError> {
+    let (bytes, byte_len) = decode_hex_bytes(algorithm, hex_str)?;
+    Digest::new(algorithm, &bytes[..byte_len])
+}
+
+fn decode_hex_bytes(
+    algorithm: HashAlgorithm,
+    hex_str: &str,
+) -> Result<([u8; MAX_DIGEST_LEN], usize), HashError> {
     if hex_str.is_empty() {
         return Err(HashError::MalformedDigest {
             reason: "empty hex payload",
@@ -99,20 +101,24 @@ pub fn parse_hex(algorithm: HashAlgorithm, hex_str: &str) -> Result<Digest, Hash
             reason: "odd hex length",
         });
     }
+
     let byte_len = hex_str.len() / 2;
-    let mut bytes = [0u8; crate::digest::digest::MAX_DIGEST_LEN];
-    if byte_len > bytes.len() {
+    if byte_len > MAX_DIGEST_LEN {
         return Err(HashError::MalformedDigest {
             reason: "hex payload exceeds MAX_DIGEST_LEN",
         });
     }
-    let hex_bytes = hex_str.as_bytes();
-    for i in 0..byte_len {
-        let hi = hex_digit(hex_bytes[i * 2])?;
-        let lo = hex_digit(hex_bytes[i * 2 + 1])?;
-        bytes[i] = (hi << 4) | lo;
+
+    let mut bytes = [0u8; MAX_DIGEST_LEN];
+    for (dst, pair) in bytes[..byte_len]
+        .iter_mut()
+        .zip(hex_str.as_bytes().chunks_exact(2))
+    {
+        let hi = hex_digit(pair[0])?;
+        let lo = hex_digit(pair[1])?;
+        *dst = (hi << 4) | lo;
     }
-    Digest::new(algorithm, &bytes[..byte_len])
+    Ok((bytes, byte_len))
 }
 
 /// Hex length in characters for a given algorithm, when it's fixed.

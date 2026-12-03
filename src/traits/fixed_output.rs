@@ -8,7 +8,7 @@ use super::hash_function::HashFunction;
 /// Algorithms that produce a fixed-length output from a complete input.
 ///
 /// This is the "one-shot" contract: give me all the bytes, I give you the
-/// digest. Streaming is handled separately by [`super::Hasher`] (see
+/// digest. Streaming is handled separately by `Hasher` (see
 /// `hash/hasher.rs`), which wraps a [`FixedOutput`] adapter and provides
 /// the `update`/`finalize` state machine.
 ///
@@ -31,8 +31,8 @@ pub trait FixedOutput: HashFunction {
     ///
     /// `out` must be exactly `self.output_len()` bytes long. Implementations
     /// must not write past `out.len()`; violating this is a bug in the
-    /// adapter, and will be caught in debug builds via the assertion below
-    /// in [`hash_into`] wrapper.
+    /// adapter, and will be caught in debug builds via the assertion in
+    /// [`Self::hash_into`].
     ///
     /// # Errors
     ///

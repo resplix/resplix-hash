@@ -1,9 +1,11 @@
-// src/hash/hasher.rs (replacing the buffered version)
+// src/hash/hasher.rs
+
+use alloc::{boxed::Box, format};
 
 use crate::algorithm::id::HashAlgorithm;
 use crate::digest::digest::{Digest, MAX_DIGEST_LEN};
 use crate::error::HashError;
-use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+use crate::traits::streaming::StreamingHasher;
 
 use super::dispatch_streaming::dispatch_streaming;
 
@@ -64,6 +66,11 @@ impl Hasher {
         self.algorithm
     }
 
+    /// Output length in bytes for this hasher's algorithm.
+    pub fn output_len(&self) -> usize {
+        self.inner.output_len()
+    }
+
     /// Append bytes to the hash input.
     ///
     /// Can be called any number of times, with any chunk sizes. The
@@ -88,7 +95,28 @@ impl Hasher {
             )));
         }
         let mut buf = [0u8; MAX_DIGEST_LEN];
-        self.inner.finalize_into(&mut buf[..out_len])?;
+        self.inner.finalize_into_boxed(&mut buf[..out_len])?;
         Digest::new(self.algorithm, &buf[..out_len])
+    }
+
+    /// Finalize into a caller-provided buffer, without constructing a
+    /// `Digest`.
+    ///
+    /// Used by `crate::domain` to construct domain-tagged digests. Most
+    /// callers want [`finalize`](Self::finalize) instead.
+    ///
+    /// # Errors
+    ///
+    /// As per [`finalize`](Self::finalize). Also errors if `out.len()`
+    /// doesn't match the algorithm's output length.
+    pub fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
+        let out_len = self.inner.output_len();
+        if out.len() != out_len {
+            return Err(HashError::AdapterBug(format!(
+                "Hasher::finalize_into: expected {out_len}-byte buffer, got {}",
+                out.len()
+            )));
+        }
+        self.inner.finalize_into_boxed(out)
     }
 }

@@ -1,5 +1,7 @@
 // src/hash/dispatch_streaming.rs
 
+use alloc::boxed::Box;
+
 use crate::algorithm::id::HashAlgorithm;
 use crate::error::HashError;
 use crate::traits::streaming::StreamingHasher;

@@ -25,10 +25,11 @@ impl FixedOutput for Sha512Adapter {
     fn hash_into(&self, input: &[u8], out: &mut [u8]) -> Result<(), HashError> {
         debug_assert_eq!(out.len(), 64, "Sha512Adapter::hash_into: wrong out length");
         if out.len() != 64 {
-            return Err(HashError::AdapterBug(format!(
-                "Sha512Adapter::hash_into: expected 64-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Sha512Adapter::hash_into",
+                64,
+                out.len(),
+            ));
         }
         let mut hasher = sha2::Sha512::new();
         hasher.update(input);
@@ -39,7 +40,9 @@ impl FixedOutput for Sha512Adapter {
 }
 
 
-use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+#[cfg(feature = "alloc")]
+use crate::traits::streaming::StreamingHasher;
+use crate::traits::streaming::{FixedFinalize, Update};
 
 #[derive(Debug)]
 pub struct Sha512Streaming {
@@ -68,10 +71,11 @@ impl FixedFinalize for Sha512Streaming {
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
         debug_assert_eq!(out.len(), 64, "Sha512Streaming::finalize_into: wrong out length");
         if out.len() != 64 {
-            return Err(HashError::AdapterBug(format!(
-                "Sha512Streaming::finalize_into: expected 64-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Sha512Streaming::finalize_into",
+                64,
+                out.len(),
+            ));
         }
         let result = self.inner.finalize();
         out.copy_from_slice(&result);
@@ -79,8 +83,20 @@ impl FixedFinalize for Sha512Streaming {
     }
 }
 
+#[cfg(feature = "alloc")]
 impl StreamingHasher for Sha512Streaming {
     fn algorithm(&self) -> HashAlgorithm {
         HashAlgorithm::Sha512
+    }
+
+    fn output_len(&self) -> usize {
+        FixedFinalize::output_len(self)
+    }
+
+    fn finalize_into_boxed(
+        self: alloc::boxed::Box<Self>,
+        out: &mut [u8],
+    ) -> Result<(), HashError> {
+        (*self).finalize_into(out)
     }
 }

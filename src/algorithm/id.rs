@@ -2,6 +2,9 @@
 
 use crate::error::HashError;
 
+use super::capabilities::Capabilities;
+use super::metadata::AlgorithmMetadata;
+
 /// Stable algorithm identity.
 ///
 /// The string identifiers returned by [`Self::as_str`] are part of the public
@@ -18,6 +21,15 @@ pub enum HashAlgorithm {
 }
 
 impl HashAlgorithm {
+    /// All known algorithm variants in deterministic order.
+    pub const ALL: &'static [Self] = &[
+        Self::Sha256,
+        Self::Sha512,
+        Self::Sha3_256,
+        Self::Blake3,
+        Self::Crc32c,
+    ];
+
     /// Stable lowercase identifier used in serialized digests.
     ///
     /// This is the value that appears before the `:` in a digest string,
@@ -32,10 +44,32 @@ impl HashAlgorithm {
         }
     }
 
+    /// Return static metadata for this algorithm.
+    pub const fn metadata(self) -> AlgorithmMetadata {
+        AlgorithmMetadata::for_algorithm(self)
+    }
+
+    /// Return static capability flags for this algorithm.
+    pub const fn capabilities(self) -> Capabilities {
+        Capabilities::for_algorithm(self)
+    }
+
+    /// Return `true` if this algorithm's implementation is enabled in the
+    /// current build via Cargo feature flags.
+    pub const fn is_enabled(self) -> bool {
+        match self {
+            Self::Sha256 | Self::Sha512 => cfg!(feature = "sha2"),
+            Self::Sha3_256 => cfg!(feature = "sha3"),
+            Self::Blake3 => cfg!(feature = "blake3"),
+            Self::Crc32c => cfg!(feature = "checksum"),
+        }
+    }
+
     /// Parse a stable identifier back into an algorithm.
     ///
     /// This does **not** check whether the algorithm is compiled into the
     /// current build. That check belongs in the adapter layer.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Result<Self, HashError> {
         match s {
             "sha256" => Ok(Self::Sha256),
@@ -43,10 +77,23 @@ impl HashAlgorithm {
             "sha3-256" => Ok(Self::Sha3_256),
             "blake3" => Ok(Self::Blake3),
             "crc32c" => Ok(Self::Crc32c),
+            #[cfg(feature = "alloc")]
             other => Err(HashError::UnknownAlgorithm {
-                identifier: other.to_string(),
+                identifier: alloc::string::ToString::to_string(other),
+            }),
+            #[cfg(not(feature = "alloc"))]
+            _ => Err(HashError::MalformedDigest {
+                reason: "unknown algorithm identifier",
             }),
         }
+    }
+}
+
+impl core::str::FromStr for HashAlgorithm {
+    type Err = HashError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_str(s)
     }
 }
 

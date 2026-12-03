@@ -2,7 +2,10 @@
 
 use core::fmt;
 
-/// Errors produced by resplix-hash operations.
+#[cfg(feature = "alloc")]
+use alloc::string::String;
+
+/// Errors produced by `resplix-hash` operations.
 ///
 /// This enum is `#[non_exhaustive]`: new variants may be added in minor
 /// versions. Match with a trailing `_ =>` arm.
@@ -14,6 +17,7 @@ pub enum HashError {
     AlgorithmNotEnabled { algorithm: &'static str },
 
     /// The requested algorithm identifier is not recognized.
+    #[cfg(feature = "alloc")]
     UnknownAlgorithm { identifier: String },
 
     /// A digest was parsed from text but is malformed.
@@ -29,11 +33,32 @@ pub enum HashError {
     VerificationFailed,
 
     /// I/O error during streaming or file hashing.
+    #[cfg(feature = "alloc")]
     Io(String),
 
     /// An adapter violated its contract. Indicates a bug in
     /// `resplix-hash` itself, not a problem with the caller's input.
+    #[cfg(feature = "alloc")]
     AdapterBug(String),
+}
+
+impl HashError {
+    #[allow(dead_code)]
+    pub(crate) fn adapter_length_mismatch(context: &str, expected: usize, got: usize) -> Self {
+        #[cfg(feature = "alloc")]
+        {
+            Self::AdapterBug(alloc::format!(
+                "{context}: expected {expected}-byte out, got {got}"
+            ))
+        }
+        #[cfg(not(feature = "alloc"))]
+        {
+            let _ = (context, expected, got);
+            Self::MalformedDigest {
+                reason: "adapter output length mismatch",
+            }
+        }
+    }
 }
 
 impl fmt::Display for HashError {
@@ -42,6 +67,7 @@ impl fmt::Display for HashError {
             Self::AlgorithmNotEnabled { algorithm } => {
                 write!(f, "algorithm '{algorithm}' is not enabled in this build")
             }
+            #[cfg(feature = "alloc")]
             Self::UnknownAlgorithm { identifier } => {
                 write!(f, "unknown algorithm identifier: '{identifier}'")
             }
@@ -55,12 +81,15 @@ impl fmt::Display for HashError {
                 )
             }
             Self::VerificationFailed => write!(f, "digest verification failed"),
+            #[cfg(feature = "alloc")]
             Self::Io(msg) => write!(f, "I/O error: {msg}"),
+            #[cfg(feature = "alloc")]
             Self::AdapterBug(msg) => write!(f, "adapter bug: {msg}"),
         }
     }
 }
 
+#[cfg(feature = "std")]
 impl std::error::Error for HashError {}
 
 #[cfg(feature = "std")]

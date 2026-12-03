@@ -33,10 +33,11 @@ impl FixedOutput for Crc32cAdapter {
     fn hash_into(&self, input: &[u8], out: &mut [u8]) -> Result<(), HashError> {
         debug_assert_eq!(out.len(), 4, "Crc32cAdapter::hash_into: wrong out length");
         if out.len() != 4 {
-            return Err(HashError::AdapterBug(format!(
-                "Crc32cAdapter::hash_into: expected 4-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Crc32cAdapter::hash_into",
+                4,
+                out.len(),
+            ));
         }
         let crc = crc32c::crc32c(input);
         out.copy_from_slice(&crc.to_be_bytes());
@@ -45,7 +46,9 @@ impl FixedOutput for Crc32cAdapter {
 }
 
 
-use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
+#[cfg(feature = "alloc")]
+use crate::traits::streaming::StreamingHasher;
+use crate::traits::streaming::{FixedFinalize, Update};
 
 #[derive(Debug)]
 pub struct Crc32cStreaming {
@@ -74,18 +77,31 @@ impl FixedFinalize for Crc32cStreaming {
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
         debug_assert_eq!(out.len(), 4, "Crc32cStreaming::finalize_into: wrong out length");
         if out.len() != 4 {
-            return Err(HashError::AdapterBug(format!(
-                "Crc32cStreaming::finalize_into: expected 4-byte out, got {}",
-                out.len()
-            )));
+            return Err(HashError::adapter_length_mismatch(
+                "Crc32cStreaming::finalize_into",
+                4,
+                out.len(),
+            ));
         }
         out.copy_from_slice(&self.crc.to_be_bytes());
         Ok(())
     }
 }
 
+#[cfg(feature = "alloc")]
 impl StreamingHasher for Crc32cStreaming {
     fn algorithm(&self) -> HashAlgorithm {
         HashAlgorithm::Crc32c
+    }
+
+    fn output_len(&self) -> usize {
+        FixedFinalize::output_len(self)
+    }
+
+    fn finalize_into_boxed(
+        self: alloc::boxed::Box<Self>,
+        out: &mut [u8],
+    ) -> Result<(), HashError> {
+        (*self).finalize_into(out)
     }
 }

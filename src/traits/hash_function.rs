@@ -6,8 +6,8 @@ use crate::algorithm::metadata::AlgorithmMetadata;
 /// The minimum contract every algorithm adapter must satisfy.
 ///
 /// `HashFunction` carries *identity* and *metadata* only. It does not
-/// define how to hash anything — that's the job of [`FixedOutput`] or
-/// [`ExtendableOutput`] (or both, for algorithms like BLAKE3 that support
+/// define how to hash anything — that's the job of `FixedOutput` or
+/// `ExtendableOutput` (or both, for algorithms like BLAKE3 that support
 /// each in different modes).
 ///
 /// # Why split identity from hashing?

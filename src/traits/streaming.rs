@@ -55,16 +55,28 @@ pub trait FixedFinalize: Sized {
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError>;
 }
 
-/// A streaming hasher for a specific algorithm.
+/// An object-safe streaming hasher for a specific algorithm.
 ///
-/// This is what `dispatch` returns in streaming mode. It is object-safe
-/// and `Send + Sync`, so it can be stored in `Box<dyn StreamingHasher>`
-/// — which is exactly what [`crate::hash::Hasher`] does.
+/// This is what `dispatch_streaming` returns in streaming mode. It is
+/// object-safe and `Send + Sync`, so it can be stored in
+/// `Box<dyn StreamingHasher>` — which is exactly what `crate::hash::Hasher`
+/// does.
 ///
-/// Implementations are created by
-/// [`crate::hash::dispatch_streaming`] and should not be constructed by
-/// hand.
-pub trait StreamingHasher: Update + FixedFinalize + Send + Sync {
+/// Implementations are created by internal dispatch and should not be
+/// constructed by hand.
+#[cfg(feature = "alloc")]
+pub trait StreamingHasher: Update + Send + Sync {
     /// Algorithm identity (for diagnostics and `Hasher::algorithm`).
     fn algorithm(&self) -> HashAlgorithm;
+
+    /// Length of the digest this will produce, in bytes.
+    fn output_len(&self) -> usize;
+
+    /// Consume the boxed streaming hasher, writing the digest into `out`.
+    ///
+    /// `out` must be exactly `self.output_len()` bytes long.
+    fn finalize_into_boxed(
+        self: alloc::boxed::Box<Self>,
+        out: &mut [u8],
+    ) -> Result<(), HashError>;
 }

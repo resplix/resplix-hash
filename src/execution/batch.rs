@@ -6,6 +6,8 @@
 //! [`super::parallel`]) must produce identical output; any divergence is
 //! a bug in the parallel path.
 
+use alloc::vec::Vec;
+
 use crate::algorithm::id::HashAlgorithm;
 use crate::digest::digest::Digest;
 use crate::error::HashError;

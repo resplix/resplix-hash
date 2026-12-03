@@ -20,15 +20,28 @@
 //! - `"file"` — too generic; collides with every other file-ish protocol.
 //! - `"v1"` — encodes a version, not a purpose.
 //! - `""` — rejected at construction.
+//! - `"resplix:file"` — contains `':'`, which is reserved as the wire-format
+//!   separator.
 //!
 //! The tag is *not* the algorithm identifier. `HashAlgorithm::Sha256` is
 //! what function is used; `DomainTag` is what the output means.
 
+#[cfg(feature = "alloc")]
+use alloc::{
+    format,
+    string::{String, ToString},
+};
+
+#[cfg(feature = "alloc")]
 use crate::algorithm::id::HashAlgorithm;
-use crate::digest::digest::Digest;
+#[cfg(feature = "alloc")]
+use crate::digest::digest::{Digest, MAX_DIGEST_LEN};
+#[cfg(feature = "alloc")]
 use crate::error::HashError;
+#[cfg(feature = "alloc")]
 use crate::hash::Hasher;
 
+#[cfg(feature = "alloc")]
 use super::framing::framed_update;
 
 /// A domain-separation tag.
@@ -36,20 +49,30 @@ use super::framing::framed_update;
 /// Most tags are `&'static str` literals, which are allocation-free
 /// and get embedded in the binary. Dynamic tags (parsed from a
 /// manifest, read from a config file, built at runtime) use
-/// [`DomainTag::owned`] and pay one `String` allocation per hash
-/// *setup* (not per byte).
+/// [`DomainTag::owned`] (when `alloc` is enabled) and pay one `String`
+/// allocation.
 ///
-/// The two constructors are named differently on purpose. A
-/// `DomainTag` built from a literal is obviously cheap; one built
-/// with `owned` is obviously not. Using a single `From<String>` impl
-/// would hide the cost.
+/// Tags must be non-empty and must not contain `':'` (which is reserved
+/// as the digest wire-format field separator).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DomainTag(TagRepr);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum TagRepr {
     Static(&'static str),
+    #[cfg(feature = "alloc")]
     Owned(String),
+}
+
+const fn contains_colon(bytes: &[u8]) -> bool {
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b':' {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 impl DomainTag {
@@ -60,11 +83,19 @@ impl DomainTag {
     ///
     /// # Panics
     ///
-    /// Panics if `tag` is empty. An empty tag provides no domain
-    /// separation (it's indistinguishable from no domain at all), so
-    /// this is a programmer error, not a runtime condition.
+    /// Panics if `tag` is empty, or if `tag` contains `':'`. Both are
+    /// programmer errors:
+    ///
+    /// - Empty: provides no separation, and is indistinguishable from
+    ///   "no tag" on the wire.
+    /// - Contains `':'`: would make the wire format
+    ///   `"<algo>:<tag>:<hex>"` ambiguous.
     pub const fn new(tag: &'static str) -> Self {
         assert!(!tag.is_empty(), "DomainTag: tag must not be empty");
+        assert!(
+            !contains_colon(tag.as_bytes()),
+            "DomainTag: tag must not contain ':'"
+        );
         Self(TagRepr::Static(tag))
     }
 
@@ -72,31 +103,51 @@ impl DomainTag {
     ///
     /// # Panics
     ///
-    /// Panics if `tag` is empty. See [`DomainTag::new`].
+    /// Panics if `tag` is empty or contains `':'`. See [`DomainTag::new`].
+    #[cfg(feature = "alloc")]
     pub fn owned(tag: String) -> Self {
         assert!(!tag.is_empty(), "DomainTag: tag must not be empty");
+        assert!(!tag.contains(':'), "DomainTag: tag must not contain ':'");
         Self(TagRepr::Owned(tag))
+    }
+
+    /// Fallible constructor for parser and untrusted-input use.
+    ///
+    /// Returns `Ok` if `tag` is valid (non-empty and contains no `':'`),
+    /// or `Err` with a static reason string otherwise.
+    #[cfg(feature = "alloc")]
+    pub fn try_from_str(tag: &str) -> Result<Self, &'static str> {
+        if tag.is_empty() {
+            return Err("domain tag is empty");
+        }
+        if tag.contains(':') {
+            return Err("domain tag contains ':'");
+        }
+        Ok(Self(TagRepr::Owned(tag.to_string())))
+    }
+
+    /// Access the tag as a string slice.
+    pub fn as_str(&self) -> &str {
+        match &self.0 {
+            TagRepr::Static(s) => s,
+            #[cfg(feature = "alloc")]
+            TagRepr::Owned(s) => s.as_str(),
+        }
     }
 
     /// Access the tag as bytes.
     pub fn as_bytes(&self) -> &[u8] {
-        match &self.0 {
-            TagRepr::Static(s) => s.as_bytes(),
-            TagRepr::Owned(s) => s.as_bytes(),
-        }
+        self.as_str().as_bytes()
     }
 }
 
 impl core::fmt::Display for DomainTag {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match &self.0 {
-            TagRepr::Static(s) => f.write_str(s),
-            TagRepr::Owned(s) => f.write_str(s),
-        }
+        f.write_str(self.as_str())
     }
 }
 
-/// Hash `input` under the given domain tag.
+/// Hash `input` under the given domain tag, returning a domain-tagged [`Digest`].
 ///
 /// Equivalent to:
 ///
@@ -115,6 +166,7 @@ impl core::fmt::Display for DomainTag {
 /// let tag = DomainTag::new("resplix.file.v1");
 /// let d = hash_with_domain(HashAlgorithm::Sha256, &tag, b"hello").unwrap();
 /// ```
+#[cfg(feature = "alloc")]
 pub fn hash_with_domain(
     algorithm: HashAlgorithm,
     tag: &DomainTag,
@@ -123,10 +175,20 @@ pub fn hash_with_domain(
     let mut h = Hasher::new(algorithm)?;
     framed_update(&mut h, tag.as_bytes());
     framed_update(&mut h, input);
-    h.finalize()
+
+    let out_len = h.output_len();
+    if out_len > MAX_DIGEST_LEN {
+        return Err(HashError::AdapterBug(format!(
+            "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"
+        )));
+    }
+    let mut buf = [0u8; MAX_DIGEST_LEN];
+    h.finalize_into(&mut buf[..out_len])?;
+    Digest::with_domain(algorithm, tag.clone(), &buf[..out_len])
 }
 
-/// Hash a sequence of fields under the given domain tag.
+/// Hash a sequence of fields under the given domain tag, returning a
+/// domain-tagged [`Digest`].
 ///
 /// Each field is length-prefixed independently. This is the correct
 /// way to hash structured data — hashing `[a, b]` as a *sequence*
@@ -141,6 +203,7 @@ pub fn hash_with_domain(
 /// let tag = DomainTag::new("resplix.manifest-entry.v1");
 /// let d = hash_fields(HashAlgorithm::Sha256, &tag, &[b"path", b"digest"]).unwrap();
 /// ```
+#[cfg(feature = "alloc")]
 pub fn hash_fields(
     algorithm: HashAlgorithm,
     tag: &DomainTag,
@@ -156,5 +219,14 @@ pub fn hash_fields(
     for field in fields {
         framed_update(&mut h, field);
     }
-    h.finalize()
+
+    let out_len = h.output_len();
+    if out_len > MAX_DIGEST_LEN {
+        return Err(HashError::AdapterBug(format!(
+            "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"
+        )));
+    }
+    let mut buf = [0u8; MAX_DIGEST_LEN];
+    h.finalize_into(&mut buf[..out_len])?;
+    Digest::with_domain(algorithm, tag.clone(), &buf[..out_len])
 }
