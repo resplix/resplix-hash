@@ -82,6 +82,8 @@ jobs:
       - run: cargo run --locked --example basic_hash --features "std sha2"
       - run: cargo run --locked --example streaming --features "std sha2"
       - run: cargo run --locked --example batch_hash --features "std sha2 parallel"
+      - run: cargo run --locked --example file_hash --features "std sha2" -- sha256 Cargo.toml
+      - run: cargo run --locked --example xof --features "std blake3"
 
   docs:
     name: Documentation
