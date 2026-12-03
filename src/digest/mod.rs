@@ -7,3 +7,5 @@ pub mod encoding;
 pub mod parser;
 pub use encoding::{encode, encode_hex};
 pub use parser::{parse, parse_hex};
+#[cfg(feature = "serde")]
+mod serde;
