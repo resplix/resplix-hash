@@ -152,3 +152,89 @@ fn blake3_fixed_and_extendable_agree_on_first_32_bytes() {
     adapter.hash_xof_into(input, &mut xof_64).unwrap();
     assert_eq!(&xof_64[..32], &fixed);
 }
+
+// ---------------------------------------------------------------------------
+// SHA3-256 (FIPS 202 / NIST)
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "sha3")]
+#[test]
+fn sha3_256_empty() {
+    let d = hash(HashAlgorithm::Sha3_256, b"").unwrap();
+    assert_eq!(
+        hex_literal::hex!("a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"),
+        d.as_bytes()
+    );
+}
+
+#[cfg(feature = "sha3")]
+#[test]
+fn sha3_256_abc() {
+    let d = hash(HashAlgorithm::Sha3_256, b"abc").unwrap();
+    assert_eq!(
+        hex_literal::hex!("3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"),
+        d.as_bytes()
+    );
+}
+
+#[cfg(feature = "sha3")]
+#[test]
+fn sha3_256_matches_reference_crate() {
+    use sha3::Digest as _;
+    for input in [&b""[..], b"a", b"hello world", &[0u8; 1000][..]] {
+        let ours = hash(HashAlgorithm::Sha3_256, input).unwrap();
+        let reference = sha3::Sha3_256::digest(input);
+        assert_eq!(ours.as_bytes(), reference.as_slice());
+    }
+}
+
+#[cfg(feature = "sha3")]
+#[test]
+fn sha3_256_differs_from_sha256() {
+    // This is the property the manifest correctness of Digest relies on:
+    // same length, same input, different bytes, different algorithm tag.
+    let sha256 = hash(HashAlgorithm::Sha256, b"abc").unwrap();
+    let sha3 = hash(HashAlgorithm::Sha3_256, b"abc").unwrap();
+    assert_eq!(sha256.len(), sha3.len());
+    assert_ne!(sha256.as_bytes(), sha3.as_bytes());
+    assert_ne!(sha256.algorithm(), sha3.algorithm());
+}
+
+// ---------------------------------------------------------------------------
+// CRC32C (RFC 3720 / Castagnoli)
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "checksum")]
+#[test]
+fn crc32c_empty() {
+    let d = hash(HashAlgorithm::Crc32c, b"").unwrap();
+    assert_eq!(d.as_bytes(), &[0x00, 0x00, 0x00, 0x00]);
+}
+
+#[cfg(feature = "checksum")]
+#[test]
+fn crc32c_abc() {
+    // RFC 3720 reference: CRC-32C of "abc" is 0x364B3FB7.
+    let d = hash(HashAlgorithm::Crc32c, b"abc").unwrap();
+    assert_eq!(d.as_bytes(), &[0x36, 0x4b, 0x3f, 0xb7]);
+}
+
+#[cfg(feature = "checksum")]
+#[test]
+fn crc32c_123456789() {
+    // RFC 3720 §B.4 canonical test vector: CRC-32C of "123456789" is
+    // 0xE3069283. This one vector distinguishes the Castagnoli polynomial
+    // from the Ethernet/ZIP polynomial (which gives 0xCBF43926).
+    let d = hash(HashAlgorithm::Crc32c, b"123456789").unwrap();
+    assert_eq!(d.as_bytes(), &[0xe3, 0x06, 0x92, 0x83]);
+}
+
+#[cfg(feature = "checksum")]
+#[test]
+fn crc32c_matches_reference_crate() {
+    for input in [&b""[..], b"a", b"hello world", &[0u8; 1000][..]] {
+        let ours = hash(HashAlgorithm::Crc32c, input).unwrap();
+        let reference = crc32c::crc32c(input).to_be_bytes();
+        assert_eq!(ours.as_bytes(), &reference);
+    }
+}
