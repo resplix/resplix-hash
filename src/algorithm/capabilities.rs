@@ -13,6 +13,7 @@ use super::metadata::{AlgorithmMetadata, OutputKind};
 /// Individual capability supported by an algorithm.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
 pub enum Capability {
     /// Collision-resistant and preimage-resistant cryptographic hash.
     Cryptographic,
