@@ -76,15 +76,15 @@ serde = ["dep:serde", "alloc"]
 _sha256_only = ["sha2"]
 
 [lints.rust]
-unsafe_code           = "forbid"
-missing_debug_impls   = "deny"
-unreachable_pub       = "warn"
+unsafe_code                 = "forbid"
+missing_debug_implementations = "deny"
+unreachable_pub             = "warn"
 
 [lints.clippy]
 # Not pedantic, but firm on the things that matter for a hashing crate.
-all              = "warn"
-pedantic         = "warn"
-missing_errors_doc = "allow"     # we document errors in prose, not per-fn
+all                     = { level = "warn", priority = -1 }
+pedantic                = { level = "warn", priority = -1 }
+missing_errors_doc      = "allow" # we document errors in prose, not per-fn
 module_name_repetitions = "allow" # `algorithm::HashAlgorithm` is fine
 must_use_candidate      = "allow" # we use #[must_use] explicitly where it matters
 

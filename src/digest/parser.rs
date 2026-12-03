@@ -110,7 +110,10 @@ fn decode_hex_bytes(
     }
 
     let mut bytes = [0u8; MAX_DIGEST_LEN];
-    for (dst, pair) in bytes[..byte_len].iter_mut().zip(hex_str.as_bytes().chunks_exact(2)) {
+    for (dst, pair) in bytes[..byte_len]
+        .iter_mut()
+        .zip(hex_str.as_bytes().chunks_exact(2))
+    {
         let hi = hex_digit(pair[0])?;
         let lo = hex_digit(pair[1])?;
         *dst = (hi << 4) | lo;

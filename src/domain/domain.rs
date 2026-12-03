@@ -50,7 +50,7 @@ use super::framing::framed_update;
 /// Most tags are `&'static str` literals, which are allocation-free
 /// and get embedded in the binary. Dynamic tags (parsed from a
 /// manifest, read from a config file, built at runtime) use
-/// [`DomainTag::owned`] (when `alloc` is enabled) and pay one `String`
+/// `DomainTag::owned` (when `alloc` is enabled) and pay one `String`
 /// allocation.
 ///
 /// Tags must be non-empty and must not contain `':'` (which is reserved
@@ -117,7 +117,10 @@ impl DomainTag {
     ///   `"<algo>:<tag>:<hex>"` ambiguous.
     pub const fn new(tag: &'static str) -> Self {
         assert!(!tag.is_empty(), "DomainTag: tag must not be empty");
-        assert!(!contains_colon(tag.as_bytes()), "DomainTag: tag must not contain ':'");
+        assert!(
+            !contains_colon(tag.as_bytes()),
+            "DomainTag: tag must not contain ':'"
+        );
         Self(TagRepr::Static(tag))
     }
 

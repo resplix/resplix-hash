@@ -74,7 +74,11 @@ impl FixedFinalize for Crc32cStreaming {
     }
 
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
-        debug_assert_eq!(out.len(), 4, "Crc32cStreaming::finalize_into: wrong out length");
+        debug_assert_eq!(
+            out.len(),
+            4,
+            "Crc32cStreaming::finalize_into: wrong out length"
+        );
         if out.len() != 4 {
             return Err(HashError::adapter_length_mismatch(
                 "Crc32cStreaming::finalize_into",

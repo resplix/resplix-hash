@@ -1,6 +1,5 @@
 // src/traits/fixed_output.rs
 
-use crate::algorithm::id::HashAlgorithm;
 use crate::error::HashError;
 
 use super::hash_function::HashFunction;

@@ -94,7 +94,11 @@ impl FixedFinalize for Blake3Streaming {
     }
 
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
-        debug_assert_eq!(out.len(), 32, "Blake3Streaming::finalize_into: wrong out length");
+        debug_assert_eq!(
+            out.len(),
+            32,
+            "Blake3Streaming::finalize_into: wrong out length"
+        );
         if out.len() != 32 {
             return Err(HashError::adapter_length_mismatch(
                 "Blake3Streaming::finalize_into",

@@ -45,9 +45,9 @@ pub mod io;
 pub mod xof;
 
 pub use algorithm::{AlgorithmMetadata, Capabilities, Capability, HashAlgorithm, OutputKind};
-pub use digest::{Digest, DigestId, MAX_DIGEST_LEN};
 #[cfg(feature = "alloc")]
 pub use digest::{encode, encode_hex, parse, parse_hex};
+pub use digest::{Digest, DigestId, MAX_DIGEST_LEN};
 pub use domain::DomainTag;
 #[cfg(feature = "alloc")]
 pub use domain::{hash_fields, hash_with_domain};

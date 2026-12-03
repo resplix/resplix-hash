@@ -76,7 +76,11 @@ impl FixedFinalize for Sha256Streaming {
     }
 
     fn finalize_into(self, out: &mut [u8]) -> Result<(), HashError> {
-        debug_assert_eq!(out.len(), 32, "Sha256Streaming::finalize_into: wrong out length");
+        debug_assert_eq!(
+            out.len(),
+            32,
+            "Sha256Streaming::finalize_into: wrong out length"
+        );
         if out.len() != 32 {
             return Err(HashError::adapter_length_mismatch(
                 "Sha256Streaming::finalize_into",

@@ -22,6 +22,7 @@
 //! finalize it implements, or to make `finalize` generic over output
 //! type — both worse than two traits that compose.
 
+#[cfg(feature = "alloc")]
 use crate::algorithm::id::HashAlgorithm;
 use crate::error::HashError;
 
