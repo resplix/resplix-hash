@@ -226,3 +226,92 @@ fn sha256_and_sha3_256_do_not_collide_in_encoding() {
     assert_eq!(parse(&encode(&s256)).unwrap().algorithm(), HashAlgorithm::Sha256);
     assert_eq!(parse(&encode(&s3)).unwrap().algorithm(), HashAlgorithm::Sha3_256);
 }
+
+// ---------------------------------------------------------------------------
+// Serde: the JSON representation is the same string as `encode`.
+// ---------------------------------------------------------------------------
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_serializes_to_canonical_string() {
+    let d = hash(HashAlgorithm::Sha256, b"abc").unwrap();
+    let json = serde_json::to_string(&d).unwrap();
+    assert_eq!(
+        json,
+        "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""
+    );
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_deserializes_from_canonical_string() {
+    let json = "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"";
+    let d: Digest = serde_json::from_str(json).unwrap();
+    assert_eq!(d.algorithm(), HashAlgorithm::Sha256);
+    assert_eq!(d.len(), 32);
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_roundtrip() {
+    for algo in [
+        HashAlgorithm::Sha256,
+        HashAlgorithm::Sha512,
+    ] {
+        let d = hash(algo, b"roundtrip test").unwrap();
+        let json = serde_json::to_string(&d).unwrap();
+        let back: Digest = serde_json::from_str(&json).unwrap();
+        assert_eq!(d, back, "roundtrip failed for {}", algo);
+    }
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_rejects_malformed_input() {
+    let bad = "\"sha256:not-hex\"";
+    match serde_json::from_str::<Digest>(bad) {
+        Err(e) => {
+            let msg = e.to_string();
+            assert!(
+                msg.contains("malformed digest") || msg.contains("length"),
+                "unexpected error: {msg}"
+            );
+        }
+        Ok(_) => panic!("expected deserialize error"),
+    }
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_works_inside_structs_and_vecs() {
+    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+    struct Manifest {
+        entries: Vec<(String, Digest)>,
+    }
+
+    let d1 = hash(HashAlgorithm::Sha256, b"file1").unwrap();
+    let d2 = hash(HashAlgorithm::Sha256, b"file2").unwrap();
+    let manifest = Manifest {
+        entries: vec![("a.txt".to_string(), d1), ("b.txt".to_string(), d2)],
+    };
+
+    let json = serde_json::to_string(&manifest).unwrap();
+    // Spot-check that the digests are strings, not objects.
+    assert!(json.contains("\"sha256:"));
+    assert!(!json.contains("\"algorithm\""));
+
+    let back: Manifest = serde_json::from_str(&json).unwrap();
+    assert_eq!(manifest, back);
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_from_reader_works() {
+    // Verify that `DeserializeOwned` is satisfiable — this is the property
+    // that `Cow<'de, str>` gives us over `&'de str`.
+    use std::io::Cursor;
+    let json = "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"";
+    let mut cursor = Cursor::new(json);
+    let d: Digest = serde_json::from_reader(&mut cursor).unwrap();
+    assert_eq!(d.algorithm(), HashAlgorithm::Sha256);
+}
