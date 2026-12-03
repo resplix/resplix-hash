@@ -3,26 +3,25 @@
 //! Assert that the feature-gate contract holds.
 //!
 //! Each test is compiled only when the relevant feature flag has a
-//! specific value. CI must run this file multiple times:
+//! specific value. CI runs this file across the feature matrix:
 //!
 //!   cargo test --test feature_gates --no-default-features
-//!   cargo test --test feature_gates --features sha2
-//!   cargo test --test feature_gates --features blake3
-//!   cargo test --test feature_gates --features sha3
-//!   cargo test --test feature_gates --features checksum
+//!   cargo test --test feature_gates --features alloc,sha2
+//!   cargo test --test feature_gates --features alloc,blake3
+//!   cargo test --test feature_gates --features alloc,sha3
+//!   cargo test --test feature_gates --features alloc,checksum
 //!   cargo test --test feature_gates --features full
-//!
-//! Together these cover the interesting rows of the feature matrix. Any
-//! single invocation verifies one column; the union verifies the contract.
 
-use resplix_hash::{hash, HashAlgorithm, HashError};
+use resplix_hash::{HashAlgorithm, HashError};
+#[cfg(feature = "alloc")]
+use resplix_hash::hash;
 
 // ---------------------------------------------------------------------------
 // Disabled algorithms must produce AlgorithmNotEnabled, not panic, not
 // silently succeed.
 // ---------------------------------------------------------------------------
 
-#[cfg(not(feature = "sha2"))]
+#[cfg(all(feature = "alloc", not(feature = "sha2")))]
 #[test]
 fn sha256_disabled_returns_algorithm_not_enabled() {
     match hash(HashAlgorithm::Sha256, b"test") {
@@ -33,7 +32,7 @@ fn sha256_disabled_returns_algorithm_not_enabled() {
     }
 }
 
-#[cfg(not(feature = "sha2"))]
+#[cfg(all(feature = "alloc", not(feature = "sha2")))]
 #[test]
 fn sha512_disabled_returns_algorithm_not_enabled() {
     match hash(HashAlgorithm::Sha512, b"test") {
@@ -44,7 +43,7 @@ fn sha512_disabled_returns_algorithm_not_enabled() {
     }
 }
 
-#[cfg(not(feature = "blake3"))]
+#[cfg(all(feature = "alloc", not(feature = "blake3")))]
 #[test]
 fn blake3_disabled_returns_algorithm_not_enabled() {
     match hash(HashAlgorithm::Blake3, b"test") {
@@ -55,7 +54,7 @@ fn blake3_disabled_returns_algorithm_not_enabled() {
     }
 }
 
-#[cfg(not(feature = "sha3"))]
+#[cfg(all(feature = "alloc", not(feature = "sha3")))]
 #[test]
 fn sha3_256_disabled_returns_algorithm_not_enabled() {
     match hash(HashAlgorithm::Sha3_256, b"test") {
@@ -66,7 +65,7 @@ fn sha3_256_disabled_returns_algorithm_not_enabled() {
     }
 }
 
-#[cfg(not(feature = "checksum"))]
+#[cfg(all(feature = "alloc", not(feature = "checksum")))]
 #[test]
 fn crc32c_disabled_returns_algorithm_not_enabled() {
     match hash(HashAlgorithm::Crc32c, b"test") {
@@ -81,7 +80,7 @@ fn crc32c_disabled_returns_algorithm_not_enabled() {
 // Enabled algorithms must succeed.
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "sha2")]
+#[cfg(all(feature = "alloc", feature = "sha2"))]
 #[test]
 fn sha256_enabled_succeeds() {
     let d = hash(HashAlgorithm::Sha256, b"test").unwrap();
@@ -89,7 +88,7 @@ fn sha256_enabled_succeeds() {
     assert_eq!(d.len(), 32);
 }
 
-#[cfg(feature = "sha2")]
+#[cfg(all(feature = "alloc", feature = "sha2"))]
 #[test]
 fn sha512_enabled_succeeds() {
     let d = hash(HashAlgorithm::Sha512, b"test").unwrap();
@@ -97,7 +96,7 @@ fn sha512_enabled_succeeds() {
     assert_eq!(d.len(), 64);
 }
 
-#[cfg(feature = "blake3")]
+#[cfg(all(feature = "alloc", feature = "blake3"))]
 #[test]
 fn blake3_enabled_succeeds() {
     let d = hash(HashAlgorithm::Blake3, b"test").unwrap();
@@ -105,7 +104,7 @@ fn blake3_enabled_succeeds() {
     assert_eq!(d.len(), 32);
 }
 
-#[cfg(feature = "sha3")]
+#[cfg(all(feature = "alloc", feature = "sha3"))]
 #[test]
 fn sha3_256_enabled_succeeds() {
     let d = hash(HashAlgorithm::Sha3_256, b"test").unwrap();
@@ -113,7 +112,7 @@ fn sha3_256_enabled_succeeds() {
     assert_eq!(d.len(), 32);
 }
 
-#[cfg(feature = "checksum")]
+#[cfg(all(feature = "alloc", feature = "checksum"))]
 #[test]
 fn crc32c_enabled_succeeds() {
     let d = hash(HashAlgorithm::Crc32c, b"test").unwrap();
@@ -146,6 +145,7 @@ fn from_str_parses_all_identifiers_regardless_of_features() {
     }
 }
 
+#[cfg(feature = "alloc")]
 #[test]
 fn from_str_rejects_unknown_identifiers() {
     match HashAlgorithm::from_str("sha256 ") {
@@ -157,6 +157,15 @@ fn from_str_rejects_unknown_identifiers() {
     }
 }
 
+#[cfg(not(feature = "alloc"))]
+#[test]
+fn from_str_rejects_unknown_identifiers_no_alloc() {
+    match HashAlgorithm::from_str("sha256 ") {
+        Err(HashError::MalformedDigest { .. }) => {}
+        other => panic!("expected MalformedDigest, got {other:?}"),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Metadata is available regardless of which algorithms are compiled in.
 // ---------------------------------------------------------------------------
@@ -165,8 +174,7 @@ fn from_str_rejects_unknown_identifiers() {
 fn metadata_is_available_without_algorithm_features() {
     // This test must pass with --no-default-features. It only touches
     // AlgorithmMetadata, which has no dependency on any algorithm adapter.
-    use resplix_hash::AlgorithmMetadata;
-    use resplix_hash::OutputKind;
+    use resplix_hash::{AlgorithmMetadata, OutputKind};
 
     let md = AlgorithmMetadata::for_algorithm(HashAlgorithm::Sha256);
     assert_eq!(md.algorithm, HashAlgorithm::Sha256);
@@ -178,8 +186,7 @@ fn metadata_is_available_without_algorithm_features() {
     assert_eq!(md.output, OutputKind::Checksum { length: 4 });
 }
 
-
-#[cfg(feature = "sha2")]
+#[cfg(all(feature = "alloc", feature = "sha2"))]
 #[test]
 fn hasher_new_succeeds_when_enabled() {
     let h = resplix_hash::Hasher::new(HashAlgorithm::Sha256).unwrap();
@@ -190,10 +197,13 @@ fn hasher_new_succeeds_when_enabled() {
 #[test]
 fn parallel_batch_blake3_disabled() {
     let empty: &[&[u8]] = &[];
-    match resplix_hash::hash_batch_parallel(HashAlgorithm::Blake3, empty) {
+    match resplix_hash::execution::hash_batch_parallel(HashAlgorithm::Blake3, empty) {
         Err(HashError::AlgorithmNotEnabled { algorithm }) => {
             assert_eq!(algorithm, "blake3");
         }
-        other => panic!("expected AlgorithmNotEnabled, got {:?}", other.map(|_| "Vec<Digest>")),
+        other => panic!(
+            "expected AlgorithmNotEnabled, got {:?}",
+            other.map(|_| "Vec<Digest>")
+        ),
     }
 }

@@ -100,6 +100,14 @@ required-features = ["std", "sha2"]
 name              = "batch_hash"
 required-features = ["std", "sha2"]
 
+[[example]]
+name              = "file_hash"
+required-features = ["std"]
+
+[[example]]
+name              = "xof"
+required-features = ["std", "blake3"]
+
 [[bench]]
 name              = "one_shot"
 harness           = false
