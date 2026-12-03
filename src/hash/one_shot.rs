@@ -51,3 +51,52 @@ pub fn hash(algorithm: HashAlgorithm, input: &[u8]) -> Result<Digest, HashError>
     hasher.hash_into(input, &mut buf[..out_len])?;
     Digest::new(algorithm, &buf[..out_len])
 }
+
+use crate::algorithms;
+
+/// Resolve an algorithm tag into a concrete adapter.
+///
+/// This is the single point where `HashAlgorithm` (a runtime value) becomes
+/// a compile-time-known adapter type. Every feature gate lives here and
+/// nowhere else. Adding a new algorithm means adding one arm.
+///
+/// # Return type
+///
+/// `Box<dyn FixedOutput + Send + Sync>` rather than a generic. Why:
+///
+/// - The runtime algorithm tag is inherently dynamic (from a manifest, a
+///   CLI flag, a URL parameter).
+/// - The adapters are tiny (`ZeroSizedType` or a small struct holding a
+///   context pointer); the `Box` costs one allocation per hash *call*,
+///   which is noise compared to the hash itself.
+/// - Generic dispatch would force every caller to be generic over the
+///   adapter, which then infects the public API with type parameters.
+///
+/// If profiling ever shows the allocation matters (it won't, but if it
+/// does), we can add a specialized `hash_static<F: FixedOutput>` alongside
+/// this one without changing the public surface.
+pub(crate) fn dispatch(
+    algorithm: HashAlgorithm,
+) -> Result<Box<dyn FixedOutput + Send + Sync>, HashError> {
+    match algorithm {
+        #[cfg(feature = "sha2")]
+        HashAlgorithm::Sha256 => Ok(Box::new(algorithms::sha2::Sha256Adapter)),
+
+        #[cfg(feature = "sha2")]
+        HashAlgorithm::Sha512 => Ok(Box::new(algorithms::sha2::Sha512Adapter)),
+
+        #[cfg(feature = "sha3")]
+        HashAlgorithm::Sha3_256 => Ok(Box::new(algorithms::sha3::Sha3_256Adapter)),
+
+        #[cfg(feature = "blake3")]
+        HashAlgorithm::Blake3 => Ok(Box::new(algorithms::blake3::Blake3Adapter)),
+
+        #[cfg(feature = "checksum")]
+        HashAlgorithm::Crc32c => Ok(Box::new(algorithms::checksum::Crc32cAdapter)),
+
+        #[allow(unreachable_patterns)]
+        other => Err(HashError::AlgorithmNotEnabled {
+            algorithm: other.as_str(),
+        }),
+    }
+}
