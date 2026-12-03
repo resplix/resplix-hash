@@ -1,59 +1,45 @@
 // benches/algorithms.rs
 
-//! Cross-algorithm comparison across small, medium, and large inputs,
-//! including domain-separated hashing and BLAKE3 XOF.
+//! Cross-algorithm comparison across representative payload sizes.
 //!
 //! Run with:
-//!     cargo bench --all-features --bench algorithms
+//!     cargo bench --features full --bench algorithms
 
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use resplix_hash::{hash, hash_with_domain, DomainTag, HashAlgorithm};
+use resplix_hash::{hash, HashAlgorithm};
 
-#[cfg(feature = "blake3")]
-use resplix_hash::xof::hash_xof;
-
-fn active_algorithms() -> Vec<HashAlgorithm> {
-    HashAlgorithm::ALL
-        .iter()
-        .copied()
-        .filter(|algo| algo.is_enabled())
-        .collect()
+fn enabled_algorithms() -> Vec<HashAlgorithm> {
+    #[allow(unused_mut)]
+    let mut algos = Vec::new();
+    #[cfg(feature = "sha2")]
+    {
+        algos.push(HashAlgorithm::Sha256);
+        algos.push(HashAlgorithm::Sha512);
+    }
+    #[cfg(feature = "sha3")]
+    algos.push(HashAlgorithm::Sha3_256);
+    #[cfg(feature = "blake3")]
+    algos.push(HashAlgorithm::Blake3);
+    #[cfg(feature = "checksum")]
+    algos.push(HashAlgorithm::Crc32c);
+    algos
 }
 
 fn bench_algorithms(c: &mut Criterion) {
-    let algorithms = active_algorithms();
-    let sizes = [("64B", 64usize), ("4KiB", 4096), ("1MiB", 1 << 20)];
-    let tag = DomainTag::new("resplix.bench.v1");
+    let algos = enabled_algorithms();
+    let sizes: &[(&str, usize)] = &[("256B", 256), ("64KiB", 64 * 1024), ("1MiB", 1024 * 1024)];
 
-    for (label, size) in sizes {
-        let input = vec![0x3cu8; size];
+    for &(label, size) in sizes {
+        let input = vec![0xcd_u8; size];
         let mut group = c.benchmark_group(format!("algorithms/{label}"));
         group.throughput(Throughput::Bytes(size as u64));
 
-        for &algorithm in &algorithms {
+        for &algo in &algos {
             group.bench_with_input(
-                BenchmarkId::new("plain", algorithm),
-                &input,
-                |b, data| b.iter(|| hash(algorithm, black_box(data)).unwrap()),
-            );
-
-            group.bench_with_input(
-                BenchmarkId::new("domain", algorithm),
+                BenchmarkId::from_parameter(algo.as_str()),
                 &input,
                 |b, data| {
-                    b.iter(|| hash_with_domain(algorithm, &tag, black_box(data)).unwrap())
-                },
-            );
-        }
-
-        #[cfg(feature = "blake3")]
-        {
-            let mut xof_out = [0u8; 64];
-            group.bench_with_input(
-                BenchmarkId::new("xof_64B", "blake3"),
-                &input,
-                |b, data| {
-                    b.iter(|| hash_xof(HashAlgorithm::Blake3, black_box(data), &mut xof_out).unwrap())
+                    b.iter(|| hash(algo, black_box(data)).unwrap());
                 },
             );
         }
