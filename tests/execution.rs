@@ -5,7 +5,7 @@
 #![cfg(feature = "alloc")]
 
 use resplix_hash::execution::{hash_batch, hash_batch_owned};
-use resplix_hash::{hash, HashAlgorithm, HashError};
+use resplix_hash::{hash, HashAlgorithm};
 
 #[cfg(feature = "parallel")]
 use resplix_hash::execution::hash_batch_parallel;
@@ -147,6 +147,7 @@ fn parallel_preserves_input_order() {
 #[cfg(not(feature = "sha2"))]
 #[test]
 fn sequential_batch_sha256_disabled() {
+    use resplix_hash::HashError;
     let empty: &[&[u8]] = &[];
     match hash_batch(HashAlgorithm::Sha256, empty) {
         Err(HashError::AlgorithmNotEnabled { .. }) => {}
@@ -160,6 +161,7 @@ fn sequential_batch_sha256_disabled() {
 #[cfg(all(feature = "parallel", not(feature = "sha2")))]
 #[test]
 fn parallel_batch_sha256_disabled() {
+    use resplix_hash::HashError;
     let empty: &[&[u8]] = &[];
     match hash_batch_parallel(HashAlgorithm::Sha256, empty) {
         Err(HashError::AlgorithmNotEnabled { .. }) => {}

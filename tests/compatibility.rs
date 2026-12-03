@@ -6,7 +6,7 @@
 #![cfg(feature = "std")]
 
 #[cfg(feature = "sha2")]
-use resplix_hash::{encode, encode_hex, hash, parse, parse_hex, HashAlgorithm};
+use resplix_hash::{encode_hex, hash, parse_hex, HashAlgorithm};
 
 /// Format a digest line in GNU coreutils `sha256sum` format: `<hex>  <path>`.
 #[cfg(feature = "sha2")]
@@ -96,7 +96,7 @@ fn matches_b3sum_golden_vector() {
 #[cfg(all(feature = "serde", feature = "sha2"))]
 #[test]
 fn golden_manifest_json_roundtrip() {
-    use resplix_hash::{hash_with_domain, Digest, DomainTag};
+    use resplix_hash::{encode, hash_with_domain, parse, Digest, DomainTag};
     use std::collections::BTreeMap;
 
     #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
