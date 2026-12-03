@@ -3,10 +3,16 @@
 //! Hash a file from the command line.
 //!
 //! Run with:
-//!     cargo run --example file_hash --features "std sha2" -- <algorithm> <path>
+//!
+//! ```text
+//! cargo run --example file_hash --features "std sha2" -- <algorithm> <path>
+//! ```
 //!
 //! Example:
-//!     cargo run --example file_hash --features "std sha2" -- sha256 Cargo.toml
+//!
+//! ```text
+//! cargo run --example file_hash --features "std sha2" -- sha256 Cargo.toml
+//! ```
 
 use std::env;
 use std::process::ExitCode;

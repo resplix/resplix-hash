@@ -3,7 +3,10 @@
 //! Compute and verify a SHA-256 digest of a short message.
 //!
 //! Run with:
-//!     cargo run --example basic_hash --features "std sha2"
+//!
+//! ```text
+//! cargo run --example basic_hash --features "std sha2"
+//! ```
 
 use resplix_hash::{hash, verify, HashAlgorithm};
 

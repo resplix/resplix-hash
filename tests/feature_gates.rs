@@ -5,12 +5,14 @@
 //! Each test is compiled only when the relevant feature flag has a
 //! specific value. CI runs this file across the feature matrix:
 //!
-//!   cargo test --test feature_gates --no-default-features
-//!   cargo test --test feature_gates --features alloc,sha2
-//!   cargo test --test feature_gates --features alloc,blake3
-//!   cargo test --test feature_gates --features alloc,sha3
-//!   cargo test --test feature_gates --features alloc,checksum
-//!   cargo test --test feature_gates --features full
+//! ```text
+//! cargo test --test feature_gates --no-default-features
+//! cargo test --test feature_gates --features alloc,sha2
+//! cargo test --test feature_gates --features alloc,blake3
+//! cargo test --test feature_gates --features alloc,sha3
+//! cargo test --test feature_gates --features alloc,checksum
+//! cargo test --test feature_gates --features full
+//! ```
 
 #[cfg(feature = "alloc")]
 use resplix_hash::hash;

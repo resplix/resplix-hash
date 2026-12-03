@@ -3,7 +3,10 @@
 //! Compare sequential and parallel batch hashing.
 //!
 //! Run with:
-//!     cargo bench --features "std parallel sha2 blake3" --bench batch
+//!
+//! ```text
+//! cargo bench --features "std parallel sha2 blake3" --bench batch
+//! ```
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::execution::{hash_batch, hash_batch_owned};
@@ -13,12 +16,11 @@ use resplix_hash::execution::hash_batch_parallel;
 
 use resplix_hash::HashAlgorithm;
 
-#[allow(clippy::cast_possible_truncation)]
 fn bench_batch(c: &mut Criterion) {
     let inputs_by_size: Vec<(usize, Vec<Vec<u8>>)> = vec![
-        (64, (0..1_000).map(|i| vec![i as u8; 64]).collect()),
-        (4096, (0..100).map(|i| vec![i as u8; 4096]).collect()),
-        (1 << 20, (0..10).map(|i| vec![i as u8; 1 << 20]).collect()),
+        (64, (0u8..=255).cycle().take(1_000).map(|b| vec![b; 64]).collect()),
+        (4096, (0u8..=255).cycle().take(100).map(|b| vec![b; 4096]).collect()),
+        (1 << 20, (0u8..=255).cycle().take(10).map(|b| vec![b; 1 << 20]).collect()),
     ];
 
     let algorithms: Vec<HashAlgorithm> = {

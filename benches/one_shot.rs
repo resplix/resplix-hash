@@ -3,7 +3,10 @@
 //! One-shot `resplix_hash::hash` latency and throughput benchmarks.
 //!
 //! Run with:
-//!     cargo bench --features full --bench one_shot
+//!
+//! ```text
+//! cargo bench --features full --bench one_shot
+//! ```
 
 use std::hint::black_box;
 

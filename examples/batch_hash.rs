@@ -3,8 +3,11 @@
 //! Sequential and (optionally) parallel batch hashing example.
 //!
 //! Run with:
-//!     cargo run --example batch_hash --features "std sha2"
-//!     cargo run --example batch_hash --features "std sha2 parallel"
+//!
+//! ```text
+//! cargo run --example batch_hash --features "std sha2"
+//! cargo run --example batch_hash --features "std sha2 parallel"
+//! ```
 
 use resplix_hash::execution::hash_batch;
 use resplix_hash::{encode, HashAlgorithm};
