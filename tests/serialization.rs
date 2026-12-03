@@ -315,3 +315,114 @@ fn serde_from_reader_works() {
     let d: Digest = serde_json::from_reader(&mut cursor).unwrap();
     assert_eq!(d.algorithm(), HashAlgorithm::Sha256);
 }
+
+
+// ---------------------------------------------------------------------------
+// Serde: the JSON representation is the same string as `encode`.
+//
+// These tests are the contract for the manifest wire format. If any of
+// them change, the change is either a bug or a version bump.
+// ---------------------------------------------------------------------------
+
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_serializes_to_canonical_string() {
+    use resplix_hash::Digest;
+    let d = hash(HashAlgorithm::Sha256, b"abc").unwrap();
+    let json = serde_json::to_string(&d).unwrap();
+    assert_eq!(
+        json,
+        "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""
+    );
+    let _: Option<Digest> = None; // trait import exercise
+}
+
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_deserializes_from_canonical_string() {
+    let json = "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"";
+    let d: resplix_hash::Digest = serde_json::from_str(json).unwrap();
+    assert_eq!(d.algorithm(), HashAlgorithm::Sha256);
+    assert_eq!(d.len(), 32);
+}
+
+#[cfg(all(feature = "serde", feature = "sha2", feature = "blake3"))]
+#[test]
+fn serde_roundtrip_every_algorithm() {
+    for algo in [
+        HashAlgorithm::Sha256,
+        HashAlgorithm::Sha512,
+        HashAlgorithm::Blake3,
+    ] {
+        let d = hash(algo, b"roundtrip test").unwrap();
+        let json = serde_json::to_string(&d).unwrap();
+        let back: resplix_hash::Digest = serde_json::from_str(&json).unwrap();
+        assert_eq!(d, back, "roundtrip failed for {}", algo);
+    }
+}
+
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_rejects_malformed_input() {
+    let bad = "\"sha256:not-hex\"";
+    match serde_json::from_str::<resplix_hash::Digest>(bad) {
+        Err(e) => {
+            let msg = e.to_string();
+            assert!(
+                msg.contains("malformed digest") || msg.contains("non-lowercase-hex"),
+                "unexpected error: {msg}"
+            );
+        }
+        Ok(_) => panic!("expected deserialize error"),
+    }
+}
+
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_serializes_digest_as_string_not_object() {
+    // The single most important assertion in this file: if a future
+    // change replaces the manual impl with `#[derive(Serialize)]`, the
+    // JSON changes from a string to an object, and this test fails.
+    let d = hash(HashAlgorithm::Sha256, b"abc").unwrap();
+    let json = serde_json::to_string(&d).unwrap();
+    assert!(json.starts_with('"'), "expected JSON string, got: {json}");
+    assert!(!json.contains("algorithm"), "expected no object key: {json}");
+    assert!(!json.contains('{'), "expected no object: {json}");
+}
+
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_works_inside_structs_and_vecs() {
+    // A manifest is a struct containing many digests. If serde works
+    // standalone but not nested, the manifest use case is broken.
+    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+    struct Manifest {
+        entries: Vec<(String, resplix_hash::Digest)>,
+    }
+
+    let d1 = hash(HashAlgorithm::Sha256, b"file1").unwrap();
+    let d2 = hash(HashAlgorithm::Sha256, b"file2").unwrap();
+    let manifest = Manifest {
+        entries: vec![("a.txt".to_string(), d1), ("b.txt".to_string(), d2)],
+    };
+
+    let json = serde_json::to_string(&manifest).unwrap();
+    assert!(json.contains("\"sha256:"));
+    assert!(!json.contains("\"algorithm\""));
+
+    let back: Manifest = serde_json::from_str(&json).unwrap();
+    assert_eq!(manifest, back);
+}
+
+#[cfg(all(feature = "std", feature = "serde", feature = "sha2"))]
+#[test]
+fn serde_from_reader_works() {
+    // `from_reader` requires `DeserializeOwned`, which requires that the
+    // impl doesn't borrow from `'de`. This test asserts that `Cow<'de, str>`
+    // enables the reader path.
+    use std::io::Cursor;
+    let json = "\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"";
+    let mut cursor = Cursor::new(json);
+    let d: resplix_hash::Digest = serde_json::from_reader(&mut cursor).unwrap();
+    assert_eq!(d.algorithm(), HashAlgorithm::Sha256);
+}
