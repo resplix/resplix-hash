@@ -6,6 +6,10 @@
 //! digest regardless of how the input is split into `update` calls,
 //! and it matches `hash()`.
 
+#![cfg(feature = "std")]
+
+#![cfg(feature = "std")]
+
 use resplix_hash::{hash, hash_reader, hash_reader_with_chunk_size, HashAlgorithm, Hasher};
 use std::io::Cursor;
 

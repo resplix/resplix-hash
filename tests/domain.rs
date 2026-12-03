@@ -2,7 +2,9 @@
 
 //! Domain separation and framing behavior.
 
-use resplix_hash::{hash, hash_fields, hash_with_domain, DomainTag, HashAlgorithm};
+#![cfg(feature = "alloc")]
+
+use resplix_hash::{hash, hash_fields, hash_with_domain, verify, DomainTag, HashAlgorithm};
 
 fn algorithms() -> Vec<HashAlgorithm> {
     #[allow(unused_mut)]
@@ -27,12 +29,16 @@ fn different_domains_produce_different_digests() {
     for algo in algorithms() {
         let a = hash_with_domain(algo, &tag_a, input).unwrap();
         let b = hash_with_domain(algo, &tag_b, input).unwrap();
-        assert_ne!(a.as_bytes(), b.as_bytes(), "domain tags did not separate for {}", algo);
-        // Both are still the same length.
+        assert_ne!(
+            a.as_bytes(),
+            b.as_bytes(),
+            "domain tags did not separate for {algo}"
+        );
         assert_eq!(a.len(), b.len());
-        // And the algorithm tag is preserved.
         assert_eq!(a.algorithm(), algo);
         assert_eq!(b.algorithm(), algo);
+        assert_eq!(a.domain(), Some(&tag_a));
+        assert_eq!(b.domain(), Some(&tag_b));
     }
 }
 
@@ -49,6 +55,24 @@ fn domain_separated_differs_from_plain() {
         let plain = hash(algo, input).unwrap();
         let domained = hash_with_domain(algo, &tag, input).unwrap();
         assert_ne!(plain.as_bytes(), domained.as_bytes());
+        assert!(plain.domain().is_none());
+        assert_eq!(domained.domain(), Some(&tag));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Verification respects domain tags.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn verify_domain_tagged_digest() {
+    let tag = DomainTag::new("resplix.test.verify.v1");
+    let input = b"authenticated payload";
+
+    for algo in algorithms() {
+        let d = hash_with_domain(algo, &tag, input).unwrap();
+        verify(input, &d).unwrap();
+        verify(b"tampered", &d).unwrap_err();
     }
 }
 
@@ -63,7 +87,12 @@ fn framing_disambiguates_boundaries() {
     for algo in algorithms() {
         let a = hash_fields(algo, &tag, &[b"a", b"bc"]).unwrap();
         let b = hash_fields(algo, &tag, &[b"ab", b"c"]).unwrap();
-        assert_ne!(a.as_bytes(), b.as_bytes(), "framing boundary not distinguished for {}", algo);
+        assert_ne!(
+            a.as_bytes(),
+            b.as_bytes(),
+            "framing boundary not distinguished for {algo}"
+        );
+        assert_eq!(a.domain(), Some(&tag));
     }
 }
 
@@ -83,8 +112,7 @@ fn empty_vs_single_empty_field() {
 }
 
 // ---------------------------------------------------------------------------
-// DomainTag::new with empty string panics (at compile time if it's in
-// a const context; at runtime otherwise).
+// DomainTag validation: empty and colon-containing tags are rejected.
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -97,4 +125,23 @@ fn empty_static_tag_panics() {
 #[should_panic(expected = "tag must not be empty")]
 fn empty_owned_tag_panics() {
     let _ = DomainTag::owned(String::new());
+}
+
+#[test]
+#[should_panic(expected = "tag must not contain ':'")]
+fn colon_static_tag_panics() {
+    let _ = DomainTag::new("resplix:file.v1");
+}
+
+#[test]
+#[should_panic(expected = "tag must not contain ':'")]
+fn colon_owned_tag_panics() {
+    let _ = DomainTag::owned("resplix:file.v1".to_string());
+}
+
+#[test]
+fn try_from_str_validates_tags() {
+    assert!(DomainTag::try_from_str("resplix.file.v1").is_ok());
+    assert!(DomainTag::try_from_str("").is_err());
+    assert!(DomainTag::try_from_str("resplix:file.v1").is_err());
 }

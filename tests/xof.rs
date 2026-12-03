@@ -3,7 +3,7 @@
 //! XOF behavior: prefix consistency, streaming fill, agreement between
 //! one-shot and streaming.
 
-#![cfg(feature = "blake3")]
+#![cfg(all(feature = "alloc", feature = "blake3"))]
 
 use resplix_hash::xof::{hash_xof, xof_reader};
 use resplix_hash::HashAlgorithm;

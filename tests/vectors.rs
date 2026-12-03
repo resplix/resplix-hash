@@ -8,6 +8,10 @@
 //! truncation, endianness) surfaces here, even if the underlying crate
 //! is correct.
 
+#![cfg(feature = "alloc")]
+
+#![cfg(feature = "alloc")]
+
 use resplix_hash::{hash, HashAlgorithm};
 
 // ---------------------------------------------------------------------------

@@ -2,6 +2,8 @@
 
 //! Sequential and parallel batch execution must agree.
 
+#![cfg(feature = "alloc")]
+
 use resplix_hash::execution::{hash_batch, hash_batch_owned};
 use resplix_hash::{hash, HashAlgorithm, HashError};
 

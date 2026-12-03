@@ -1,19 +1,16 @@
 // tests/integration.rs
 
-//! End-to-end integration tests: hash a directory tree of files, build a
-//! manifest, verify every entry, and detect a tampered file.
+//! End-to-end integration tests: hash a directory of files, build a manifest,
+//! verify every entry, detect tampered or missing files, and compare batch modes.
 
 #![cfg(feature = "std")]
-#![allow(dead_code, unused_imports)]
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use resplix_hash::{
-    encode, hash_file, parse, verify, Capability, Digest, DomainTag, HashAlgorithm, HashError,
-};
+use resplix_hash::{encode, hash_file, parse, verify, Digest, HashAlgorithm, HashError};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -25,11 +22,8 @@ impl TempDir {
     fn new(prefix: &str) -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
-        let path = std::env::temp_dir().join(format!("resplix-hash-{prefix}-{pid}-{id}"));
-        if path.exists() {
-            let _ = fs::remove_dir_all(&path);
-        }
-        fs::create_dir_all(&path).unwrap();
+        let path = std::env::temp_dir().join(format!("resplix_hash_{prefix}_{pid}_{id}"));
+        fs::create_dir_all(&path).expect("failed to create temp dir");
         Self { path }
     }
 
@@ -44,128 +38,151 @@ impl Drop for TempDir {
     }
 }
 
-fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
+fn collect_files_sorted(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(|res| res.unwrap().path())
         .collect();
     entries.sort();
 
-    for path in entries {
-        if path.is_dir() {
-            collect_files(root, &path, out);
-        } else if path.is_file() {
-            let rel = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            out.push((rel, path));
+    for entry in entries {
+        if entry.is_dir() {
+            collect_files_sorted(root, &entry, out);
+        } else if entry.is_file() {
+            let rel = entry.strip_prefix(root).unwrap().to_path_buf();
+            out.push(rel);
         }
     }
 }
 
-fn build_text_manifest(root: &Path, algo: HashAlgorithm) -> BTreeMap<String, String> {
-    assert!(
-        algo.capabilities().contains(Capability::Cryptographic),
-        "refusing to build integrity manifest with non-cryptographic algorithm {algo}"
-    );
+fn build_manifest(root: &Path, algo: HashAlgorithm) -> BTreeMap<String, String> {
     let mut files = Vec::new();
-    collect_files(root, root, &mut files);
+    collect_files_sorted(root, root, &mut files);
 
     let mut manifest = BTreeMap::new();
-    for (rel, abs) in files {
-        let digest = hash_file(algo, &abs).unwrap();
-        manifest.insert(rel, encode(&digest));
+    for rel in files {
+        let digest = hash_file(algo, root.join(&rel)).unwrap();
+        let key = rel.to_string_lossy().replace('\\', "/");
+        manifest.insert(key, encode(&digest));
     }
     manifest
 }
 
-fn verify_text_manifest(root: &Path, manifest: &BTreeMap<String, String>) -> Result<(), (String, HashError)> {
-    for (rel, encoded) in manifest {
-        let expected = parse(encoded).map_err(|e| (rel.clone(), e))?;
-        let abs = root.join(rel);
-        let bytes = fs::read(&abs).map_err(|e| (rel.clone(), HashError::from(e)))?;
-        verify(&bytes, &expected).map_err(|e| (rel.clone(), e))?;
+fn verify_manifest(root: &Path, manifest: &BTreeMap<String, String>) -> Result<(), String> {
+    for (rel, encoded_digest) in manifest {
+        let expected: Digest =
+            parse(encoded_digest).map_err(|e| format!("invalid manifest digest for {rel}: {e}"))?;
+        let full_path = root.join(rel);
+        let bytes = fs::read(&full_path).map_err(|e| format!("failed to read {rel}: {e}"))?;
+        verify(&bytes, &expected).map_err(|e| format!("verification failed for {rel}: {e}"))?;
     }
     Ok(())
 }
 
 #[cfg(feature = "sha2")]
 #[test]
-fn directory_manifest_verify_and_detect_tamper() {
-    let dir = TempDir::new("e2e-sha256");
-    let root = dir.path();
+fn directory_manifest_build_verify_and_tamper_detection() {
+    let tmp = TempDir::new("e2e_manifest");
+    let root = tmp.path();
 
-    fs::create_dir_all(root.join("nested")).unwrap();
-    fs::write(root.join("empty.bin"), b"").unwrap();
-    fs::write(root.join("hello.txt"), b"hello resplix\n").unwrap();
-    // Large enough (> 64 KiB default chunk size) to span multiple reader chunks.
-    let large_payload: Vec<u8> = (0..=255u8).cycle().take(150_000).collect();
-    fs::write(root.join("nested/large.bin"), &large_payload).unwrap();
+    fs::write(root.join("alpha.txt"), b"alpha contents").unwrap();
+    fs::create_dir_all(root.join("nested/sub")).unwrap();
+    fs::write(root.join("nested/beta.bin"), vec![0x42u8; 150_000]).unwrap();
+    fs::write(root.join("nested/sub/empty.dat"), b"").unwrap();
 
-    // Build manifest.
-    let manifest = build_text_manifest(root, HashAlgorithm::Sha256);
+    // 1. Build manifest from directory tree.
+    let manifest = build_manifest(root, HashAlgorithm::Sha256);
     assert_eq!(manifest.len(), 3);
+    assert!(manifest.contains_key("alpha.txt"));
+    assert!(manifest.contains_key("nested/beta.bin"));
+    assert!(manifest.contains_key("nested/sub/empty.dat"));
 
-    // Every entry verifies cleanly.
-    verify_text_manifest(root, &manifest).unwrap();
+    // 2. Verify all entries succeed untouched.
+    verify_manifest(root, &manifest).unwrap();
 
-    // Tamper with a single byte in nested/large.bin.
-    let mut tampered = large_payload;
-    tampered[99_999] ^= 0x01;
-    fs::write(root.join("nested/large.bin"), &tampered).unwrap();
+    // 3. Tamper with a single byte in nested/beta.bin and confirm detection.
+    let target = root.join("nested/beta.bin");
+    let mut tampered = fs::read(&target).unwrap();
+    tampered[75_000] ^= 0x01;
+    fs::write(&target, tampered).unwrap();
 
-    match verify_text_manifest(root, &manifest) {
-        Err((path, HashError::VerificationFailed)) => {
-            assert_eq!(path, "nested/large.bin");
-        }
-        other => panic!("expected VerificationFailed on nested/large.bin, got {other:?}"),
+    let err = verify_manifest(root, &manifest).unwrap_err();
+    assert!(
+        err.contains("nested/beta.bin") && err.contains("verification failed"),
+        "unexpected error: {err}"
+    );
+
+    // 4. Remove a file and confirm missing-file detection.
+    fs::remove_file(root.join("alpha.txt")).unwrap();
+    let err = verify_manifest(root, &manifest).unwrap_err();
+    assert!(err.contains("alpha.txt"), "unexpected error: {err}");
+}
+
+#[cfg(all(feature = "sha2", feature = "blake3"))]
+#[test]
+fn multi_algorithm_file_hashing_and_cross_verification() {
+    let tmp = TempDir::new("multi_algo");
+    let file_path = tmp.path().join("payload.bin");
+    let payload: Vec<u8> = (0..=255u8).cycle().take(128 * 1024).collect();
+    fs::write(&file_path, &payload).unwrap();
+
+    let sha_digest = hash_file(HashAlgorithm::Sha256, &file_path).unwrap();
+    let blake_digest = hash_file(HashAlgorithm::Blake3, &file_path).unwrap();
+
+    assert_ne!(sha_digest, blake_digest);
+    verify(&payload, &sha_digest).unwrap();
+    verify(&payload, &blake_digest).unwrap();
+
+    // Missing file returns HashError::Io.
+    match hash_file(HashAlgorithm::Sha256, tmp.path().join("does_not_exist.bin")) {
+        Err(HashError::Io(_)) => {}
+        other => panic!("expected HashError::Io, got {other:?}"),
     }
 }
 
-#[cfg(all(feature = "serde", feature = "blake3", feature = "sha2"))]
+#[cfg(all(feature = "sha2", feature = "parallel"))]
 #[test]
-fn domain_tagged_json_manifest_end_to_end() {
-    use resplix_hash::hash_with_domain;
+fn sequential_and_parallel_batch_agree_end_to_end() {
+    use resplix_hash::execution::{hash_batch, hash_batch_owned, hash_batch_parallel};
 
-    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
-    struct FileManifest {
-        entries: BTreeMap<String, Digest>,
+    let payloads: Vec<Vec<u8>> = (0..64)
+        .map(|i| vec![i as u8; 1024 + (i * 37)])
+        .collect();
+    let slices: Vec<&[u8]> = payloads.iter().map(Vec::as_slice).collect();
+
+    let seq = hash_batch(HashAlgorithm::Sha256, &slices).unwrap();
+    let par = hash_batch_parallel(HashAlgorithm::Sha256, &slices).unwrap();
+    let owned = hash_batch_owned(HashAlgorithm::Sha256, payloads.clone()).unwrap();
+
+    assert_eq!(seq, par);
+    assert_eq!(seq, owned);
+    for (payload, digest) in payloads.iter().zip(par.iter()) {
+        verify(payload, digest).unwrap();
     }
+}
 
-    let dir = TempDir::new("e2e-json");
-    let root = dir.path();
-    fs::write(root.join("a.txt"), b"alpha").unwrap();
-    fs::write(root.join("b.txt"), b"beta").unwrap();
+#[cfg(all(feature = "serde", feature = "sha2"))]
+#[test]
+fn domain_separated_manifest_root_end_to_end() {
+    use resplix_hash::{hash_fields, DomainTag};
 
-    let file_tag = DomainTag::new("resplix.file.v1");
-    let mut entries = BTreeMap::new();
-    for (name, algo) in [
-        ("a.txt", HashAlgorithm::Sha256),
-        ("b.txt", HashAlgorithm::Blake3),
-    ] {
-        let bytes = fs::read(root.join(name)).unwrap();
-        let digest = hash_with_domain(algo, &file_tag, &bytes).unwrap();
-        entries.insert(name.to_string(), digest);
-    }
+    let tmp = TempDir::new("domain_manifest");
+    fs::write(tmp.path().join("a.txt"), b"hello").unwrap();
+    fs::write(tmp.path().join("b.txt"), b"world").unwrap();
 
-    let manifest = FileManifest { entries };
-    let json = serde_json::to_string_pretty(&manifest).unwrap();
-    assert!(json.contains("sha256:resplix.file.v1:"));
-    assert!(json.contains("blake3:resplix.file.v1:"));
+    let manifest = build_manifest(tmp.path(), HashAlgorithm::Sha256);
+    let json = serde_json::to_string(&manifest).unwrap();
 
-    let loaded: FileManifest = serde_json::from_str(&json).unwrap();
-    for (name, expected) in &loaded.entries {
-        let bytes = fs::read(root.join(name)).unwrap();
-        verify(&bytes, expected).unwrap();
-    }
+    let manifest_tag = DomainTag::new("resplix.manifest.v1");
+    let root_digest = hash_fields(
+        HashAlgorithm::Sha256,
+        &manifest_tag,
+        &[b"manifest-v1", json.as_bytes()],
+    )
+    .unwrap();
 
-    // Tamper with a.txt.
-    fs::write(root.join("a.txt"), b"ALPHA").unwrap();
-    let tampered_bytes = fs::read(root.join("a.txt")).unwrap();
-    assert_eq!(
-        verify(&tampered_bytes, &loaded.entries["a.txt"]),
-        Err(HashError::VerificationFailed)
-    );
+    let encoded_root = encode(&root_digest);
+    assert!(encoded_root.starts_with("sha256:resplix.manifest.v1:"));
+    let decoded_root = parse(&encoded_root).unwrap();
+    assert_eq!(decoded_root, root_digest);
 }
