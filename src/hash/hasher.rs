@@ -1,32 +1,27 @@
-// src/hash/hasher.rs
-
-use alloc::vec::Vec;
+// src/hash/hasher.rs (replacing the buffered version)
 
 use crate::algorithm::id::HashAlgorithm;
-use crate::digest::digest::Digest;
+use crate::digest::digest::{Digest, MAX_DIGEST_LEN};
 use crate::error::HashError;
-use crate::traits::fixed_output::FixedOutput;
+use crate::traits::streaming::{FixedFinalize, StreamingHasher, Update};
 
-use super::one_shot::dispatch;
+use super::dispatch_streaming::dispatch_streaming;
 
 /// Incremental hashing interface.
 ///
 /// Feed bytes with [`update`](Self::update), then call
 /// [`finalize`](Self::finalize) to produce the [`Digest`].
 ///
-/// # Implementation note
+/// # Streaming
 ///
-/// The current implementation buffers all input in memory and hashes it
-/// once at `finalize()` time. This is correct and sufficient for Stage 2.
-/// True streaming (calling the algorithm's `update` as bytes arrive) is
-/// deferred to Stage 3, when the `FixedOutput` trait is extended (or
-/// supplemented) with an `Update`/`Finalize` pair. The public API of
-/// `Hasher` will not change.
+/// `Hasher` is genuinely streaming: bytes passed to `update` are fed
+/// directly into the underlying algorithm's incremental state, with no
+/// intermediate buffering of the full input. Memory usage is O(1) with
+/// respect to input length.
 ///
 /// # Example
 ///
 /// ```rust,ignore
-/// # // Ignored until Stage 3 lands a working adapter.
 /// use resplix_hash::hash::Hasher;
 /// use resplix_hash::HashAlgorithm;
 ///
@@ -36,10 +31,20 @@ use super::one_shot::dispatch;
 /// let d = h.finalize().unwrap();
 /// assert_eq!(d.len(), 32);
 /// ```
-#[derive(Debug)]
 pub struct Hasher {
     algorithm: HashAlgorithm,
-    buffer: Vec<u8>,
+    inner: Box<dyn StreamingHasher>,
+}
+
+impl core::fmt::Debug for Hasher {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        // Don't derive: the boxed adapter's Debug output would expose
+        // algorithm-internal state and clutter logs. We expose the
+        // algorithm tag and the fact that it's a live streaming hasher.
+        f.debug_struct("Hasher")
+            .field("algorithm", &self.algorithm)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Hasher {
@@ -50,14 +55,8 @@ impl Hasher {
     /// Returns [`HashError::AlgorithmNotEnabled`] if the algorithm is not
     /// compiled into the current build.
     pub fn new(algorithm: HashAlgorithm) -> Result<Self, HashError> {
-        // Validate the algorithm is available *now*, not at finalize() time.
-        // This makes the feature-gate failure surface at the earliest
-        // possible moment.
-        let _ = dispatch(algorithm)?;
-        Ok(Self {
-            algorithm,
-            buffer: Vec::new(),
-        })
+        let inner = dispatch_streaming(algorithm)?;
+        Ok(Self { algorithm, inner })
     }
 
     /// Algorithm identity of this hasher.
@@ -66,8 +65,12 @@ impl Hasher {
     }
 
     /// Append bytes to the hash input.
+    ///
+    /// Can be called any number of times, with any chunk sizes. The
+    /// digest produced at [`finalize`](Self::finalize) is identical
+    /// regardless of how the input was split across `update` calls.
     pub fn update(&mut self, data: &[u8]) {
-        self.buffer.extend_from_slice(data);
+        self.inner.update(data);
     }
 
     /// Consume the hasher, producing a [`Digest`] of everything fed to
@@ -78,15 +81,14 @@ impl Hasher {
     /// As per [`super::one_shot::hash`]. In practice, only fails if an
     /// adapter violates its contract.
     pub fn finalize(self) -> Result<Digest, HashError> {
-        let adapter: Box<dyn FixedOutput + Send + Sync> = dispatch(self.algorithm)?;
-        let mut buf = [0u8; crate::digest::digest::MAX_DIGEST_LEN];
-        let out_len = adapter.output_len();
-        if out_len > crate::digest::digest::MAX_DIGEST_LEN {
+        let out_len = self.inner.output_len();
+        if out_len > MAX_DIGEST_LEN {
             return Err(HashError::AdapterBug(format!(
-                "adapter reported output_len {out_len} > MAX_DIGEST_LEN"
+                "adapter reported output_len {out_len} > MAX_DIGEST_LEN {MAX_DIGEST_LEN}"
             )));
         }
-        adapter.hash_into(&self.buffer, &mut buf[..out_len])?;
+        let mut buf = [0u8; MAX_DIGEST_LEN];
+        self.inner.finalize_into(&mut buf[..out_len])?;
         Digest::new(self.algorithm, &buf[..out_len])
     }
 }
