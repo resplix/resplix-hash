@@ -27,6 +27,7 @@ rayon      = { version = "1.10", optional = true }
 serde = { version = "1.0", optional = true, default-features = false, features = ["derive", "alloc"] }
 thiserror  = { version = "1.0",  optional = true }
 hex-literal = "0.4"
+serde_json = "1.0"
 
 [dev-dependencies]
 hex        = "0.4"
