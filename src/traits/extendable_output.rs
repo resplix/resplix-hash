@@ -10,7 +10,7 @@ use super::hash_function::HashFunction;
 /// current example: it can produce its default 32-byte output, or you can
 /// ask for 1 byte or 1000 bytes.
 ///
-/// # Relationship to [`FixedOutput`]
+/// # Relationship to [`FixedOutput`](super::fixed_output::FixedOutput)
 ///
 /// These traits are **independent**, not hierarchical. An adapter may
 /// implement:
@@ -32,7 +32,7 @@ pub trait ExtendableOutput: HashFunction {
     ///
     /// # Errors
     ///
-    /// As with [`FixedOutput::hash_into`], implementations should not
-    /// fail on well-formed inputs; errors are exceptional.
+    /// As with [`FixedOutput::hash_into`](super::fixed_output::FixedOutput::hash_into),
+    /// implementations should not fail on well-formed inputs; errors are exceptional.
     fn hash_xof_into(&self, input: &[u8], out: &mut [u8]) -> Result<(), HashError>;
 }

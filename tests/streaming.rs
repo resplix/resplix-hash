@@ -8,10 +8,9 @@
 
 #![cfg(feature = "std")]
 
-#![cfg(feature = "std")]
+use std::io::Cursor;
 
 use resplix_hash::{hash, hash_reader, hash_reader_with_chunk_size, HashAlgorithm, Hasher};
-use std::io::Cursor;
 
 /// All algorithms that are compiled in and have a fixed-length output.
 fn active_algorithms() -> Vec<HashAlgorithm> {
@@ -51,7 +50,7 @@ fn streaming_matches_one_shot() {
         h.update(input);
         let streamed = h.finalize().unwrap();
 
-        assert_eq!(one_shot, streamed, "mismatch for {}", algo);
+        assert_eq!(one_shot, streamed, "mismatch for {algo}");
     }
 }
 
@@ -75,8 +74,7 @@ fn streaming_is_chunk_size_independent() {
             let streamed = h.finalize().unwrap();
             assert_eq!(
                 reference, streamed,
-                "chunk_size {chunk_size} mismatch for {}",
-                algo
+                "chunk_size {chunk_size} mismatch for {algo}"
             );
         }
     }
@@ -91,7 +89,7 @@ fn streaming_empty_input() {
     for algo in active_algorithms() {
         let one_shot = hash(algo, b"").unwrap();
         let streamed = Hasher::new(algo).unwrap().finalize().unwrap();
-        assert_eq!(one_shot, streamed, "empty-input mismatch for {}", algo);
+        assert_eq!(one_shot, streamed, "empty-input mismatch for {algo}");
     }
 }
 
@@ -106,7 +104,7 @@ fn hash_reader_matches_one_shot() {
         let one_shot = hash(algo, &input).unwrap();
         let mut cursor = Cursor::new(&input);
         let from_reader = hash_reader(algo, &mut cursor).unwrap();
-        assert_eq!(one_shot, from_reader, "reader mismatch for {}", algo);
+        assert_eq!(one_shot, from_reader, "reader mismatch for {algo}");
     }
 }
 
@@ -122,11 +120,7 @@ fn hash_reader_chunk_size_independent() {
         for chunk_size in [1, 4096, 64 * 1024, 100_000] {
             let mut cursor = Cursor::new(&input);
             let d = hash_reader_with_chunk_size(algo, &mut cursor, chunk_size).unwrap();
-            assert_eq!(
-                reference, d,
-                "chunk_size {chunk_size} mismatch for {}",
-                algo
-            );
+            assert_eq!(reference, d, "chunk_size {chunk_size} mismatch for {algo}");
         }
     }
 }
@@ -141,6 +135,9 @@ fn hasher_new_sha256_disabled() {
     use resplix_hash::HashError;
     match Hasher::new(HashAlgorithm::Sha256) {
         Err(HashError::AlgorithmNotEnabled { .. }) => {}
-        other => panic!("expected AlgorithmNotEnabled, got {:?}", other.map(|_| "Hasher")),
+        other => panic!(
+            "expected AlgorithmNotEnabled, got {:?}",
+            other.map(|_| "Hasher")
+        ),
     }
 }

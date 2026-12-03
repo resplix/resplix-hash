@@ -3,7 +3,7 @@
 //! Batch and parallel execution.
 //!
 //! Sequential batch ([`batch`]) is always available. Parallel batch
-//! ([`parallel`]) requires the `parallel` feature.
+//! (`parallel`) requires the `parallel` feature.
 
 pub mod batch;
 

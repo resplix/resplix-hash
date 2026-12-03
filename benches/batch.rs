@@ -4,14 +4,6 @@
 //!
 //! Run with:
 //!     cargo bench --features "std parallel sha2 blake3" --bench batch
-//!
-//! The interesting comparison is:
-//!   - sha256 over N inputs, sequential vs parallel
-//!   - blake3 over N inputs, sequential vs parallel
-//! for N in {1, 10, 100, 1000} and input_size in {64B, 4KiB, 1MiB}.
-//!
-//! The crossover (where parallel wins) is what informs `hash_batch_auto`
-//! heuristics, if we ever add one.
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::execution::{hash_batch, hash_batch_owned};
@@ -21,6 +13,7 @@ use resplix_hash::execution::hash_batch_parallel;
 
 use resplix_hash::HashAlgorithm;
 
+#[allow(clippy::cast_possible_truncation)]
 fn bench_batch(c: &mut Criterion) {
     let inputs_by_size: Vec<(usize, Vec<Vec<u8>>)> = vec![
         (64, (0..1_000).map(|i| vec![i as u8; 64]).collect()),
@@ -40,10 +33,10 @@ fn bench_batch(c: &mut Criterion) {
 
     for algorithm in algorithms {
         for (input_size, inputs) in &inputs_by_size {
-            let slices: Vec<&[u8]> = inputs.iter().map(|v| v.as_slice()).collect();
+            let slices: Vec<&[u8]> = inputs.iter().map(Vec::as_slice).collect();
             let total_bytes = (input_size * inputs.len()) as u64;
 
-            let mut group = c.benchmark_group(format!("batch/{}/{}B", algorithm, input_size));
+            let mut group = c.benchmark_group(format!("batch/{algorithm}/{input_size}B"));
             group.throughput(Throughput::Bytes(total_bytes));
 
             group.bench_with_input(
@@ -55,9 +48,7 @@ fn bench_batch(c: &mut Criterion) {
             group.bench_with_input(
                 BenchmarkId::new("owned", inputs.len()),
                 inputs,
-                |b, inputs| {
-                    b.iter(|| hash_batch_owned(algorithm, inputs.clone()).unwrap())
-                },
+                |b, inputs| b.iter(|| hash_batch_owned(algorithm, inputs.clone()).unwrap()),
             );
 
             #[cfg(feature = "parallel")]

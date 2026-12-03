@@ -100,10 +100,7 @@ impl StreamingHasher for Sha256Streaming {
         FixedFinalize::output_len(self)
     }
 
-    fn finalize_into_boxed(
-        self: alloc::boxed::Box<Self>,
-        out: &mut [u8],
-    ) -> Result<(), HashError> {
+    fn finalize_into_boxed(self: alloc::boxed::Box<Self>, out: &mut [u8]) -> Result<(), HashError> {
         (*self).finalize_into(out)
     }
 }

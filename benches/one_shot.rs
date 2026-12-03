@@ -5,7 +5,9 @@
 //! Run with:
 //!     cargo bench --features full --bench one_shot
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::{hash, HashAlgorithm};
 
 fn enabled_algorithms() -> Vec<HashAlgorithm> {

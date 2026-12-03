@@ -70,8 +70,8 @@ fn build_manifest(root: &Path, algo: HashAlgorithm) -> BTreeMap<String, String> 
 
 fn verify_manifest(root: &Path, manifest: &BTreeMap<String, String>) -> Result<(), String> {
     for (rel, encoded_digest) in manifest {
-        let expected: Digest =
-            parse(encoded_digest).map_err(|e| format!("invalid manifest digest for {rel}: {e}"))?;
+        let expected: Digest = parse(encoded_digest)
+            .map_err(|e| format!("invalid manifest digest for {rel}: {e}"))?;
         let full_path = root.join(rel);
         let bytes = fs::read(&full_path).map_err(|e| format!("failed to read {rel}: {e}"))?;
         verify(&bytes, &expected).map_err(|e| format!("verification failed for {rel}: {e}"))?;
@@ -142,12 +142,11 @@ fn multi_algorithm_file_hashing_and_cross_verification() {
 
 #[cfg(all(feature = "sha2", feature = "parallel"))]
 #[test]
+#[allow(clippy::cast_possible_truncation)]
 fn sequential_and_parallel_batch_agree_end_to_end() {
     use resplix_hash::execution::{hash_batch, hash_batch_owned, hash_batch_parallel};
 
-    let payloads: Vec<Vec<u8>> = (0..64)
-        .map(|i| vec![i as u8; 1024 + (i * 37)])
-        .collect();
+    let payloads: Vec<Vec<u8>> = (0..64).map(|i| vec![i as u8; 1024 + (i * 37)]).collect();
     let slices: Vec<&[u8]> = payloads.iter().map(Vec::as_slice).collect();
 
     let seq = hash_batch(HashAlgorithm::Sha256, &slices).unwrap();

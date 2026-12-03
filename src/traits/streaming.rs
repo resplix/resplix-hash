@@ -75,8 +75,5 @@ pub trait StreamingHasher: Update + Send + Sync {
     /// Consume the boxed streaming hasher, writing the digest into `out`.
     ///
     /// `out` must be exactly `self.output_len()` bytes long.
-    fn finalize_into_boxed(
-        self: alloc::boxed::Box<Self>,
-        out: &mut [u8],
-    ) -> Result<(), HashError>;
+    fn finalize_into_boxed(self: alloc::boxed::Box<Self>, out: &mut [u8]) -> Result<(), HashError>;
 }

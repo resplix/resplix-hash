@@ -242,14 +242,8 @@ fn sha256_and_sha3_256_do_not_collide_in_encoding() {
     let s256 = hash(HashAlgorithm::Sha256, b"abc").unwrap();
     let s3 = hash(HashAlgorithm::Sha3_256, b"abc").unwrap();
     assert_ne!(encode(&s256), encode(&s3));
-    assert_eq!(
-        parse(&encode(&s256)).unwrap().algorithm(),
-        HashAlgorithm::Sha256
-    );
-    assert_eq!(
-        parse(&encode(&s3)).unwrap().algorithm(),
-        HashAlgorithm::Sha3_256
-    );
+    assert_eq!(parse(&encode(&s256)).unwrap().algorithm(), HashAlgorithm::Sha256);
+    assert_eq!(parse(&encode(&s3)).unwrap().algorithm(), HashAlgorithm::Sha3_256);
 }
 
 // ---------------------------------------------------------------------------
@@ -276,10 +270,7 @@ fn domain_tagged_roundtrip() {
     let encoded = encode(&d);
     let parsed = parse(&encoded).unwrap();
     assert_eq!(parsed.algorithm(), HashAlgorithm::Sha256);
-    assert_eq!(
-        parsed.domain().map(ToString::to_string),
-        Some("resplix.manifest.v1".to_string())
-    );
+    assert_eq!(parsed.domain().map(ToString::to_string), Some("resplix.manifest.v1".to_string()));
     assert_eq!(parsed.as_bytes(), d.as_bytes());
     assert_eq!(parsed, d);
 }
@@ -297,10 +288,7 @@ fn untagged_digest_parses_without_domain() {
 fn tagged_digest_parses_with_domain() {
     let s = "sha256:resplix.file.v1:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     let d = parse(s).unwrap();
-    assert_eq!(
-        d.domain().map(ToString::to_string),
-        Some("resplix.file.v1".to_string())
-    );
+    assert_eq!(d.domain().map(ToString::to_string), Some("resplix.file.v1".to_string()));
     assert_eq!(d.len(), 32);
     assert_eq!(encode(&d), s);
 }
@@ -387,11 +375,7 @@ fn serde_deserializes_from_canonical_string() {
 #[cfg(all(feature = "serde", feature = "sha2", feature = "blake3"))]
 #[test]
 fn serde_roundtrip_every_algorithm() {
-    for algo in [
-        HashAlgorithm::Sha256,
-        HashAlgorithm::Sha512,
-        HashAlgorithm::Blake3,
-    ] {
+    for algo in [HashAlgorithm::Sha256, HashAlgorithm::Sha512, HashAlgorithm::Blake3] {
         let d = hash(algo, b"roundtrip test").unwrap();
         let json = serde_json::to_string(&d).unwrap();
         let back: Digest = serde_json::from_str(&json).unwrap();
@@ -408,10 +392,7 @@ fn serde_domain_tagged_roundtrip() {
     let json = serde_json::to_string(&d).unwrap();
     assert!(json.contains("resplix.file.v1"), "json: {json}");
     let back: Digest = serde_json::from_str(&json).unwrap();
-    assert_eq!(
-        back.domain().map(ToString::to_string),
-        Some("resplix.file.v1".to_string())
-    );
+    assert_eq!(back.domain().map(ToString::to_string), Some("resplix.file.v1".to_string()));
     assert_eq!(back.as_bytes(), d.as_bytes());
     assert_eq!(back, d);
 }

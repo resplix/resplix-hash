@@ -2,9 +2,9 @@
 
 //! Sequential batch hashing.
 //!
-//! This is the baseline implementation. Parallel execution (see
-//! [`super::parallel`]) must produce identical output; any divergence is
-//! a bug in the parallel path.
+//! This is the baseline implementation. Parallel execution (`parallel`)
+//! must produce identical output; any divergence is a bug in the parallel
+//! path.
 
 use alloc::vec::Vec;
 
@@ -24,10 +24,7 @@ use crate::hash::Hasher;
 ///   in. Returned before any hashing begins.
 /// - Any error from an individual hash. The partial results are
 ///   discarded; on error, no digests are returned.
-pub fn hash_batch(
-    algorithm: HashAlgorithm,
-    inputs: &[&[u8]],
-) -> Result<Vec<Digest>, HashError> {
+pub fn hash_batch(algorithm: HashAlgorithm, inputs: &[&[u8]]) -> Result<Vec<Digest>, HashError> {
     // Fail fast: if the algorithm isn't enabled, report before any work.
     let _ = Hasher::new(algorithm)?;
 
@@ -49,6 +46,6 @@ pub fn hash_batch_owned(
     algorithm: HashAlgorithm,
     inputs: Vec<Vec<u8>>,
 ) -> Result<Vec<Digest>, HashError> {
-    let slices: Vec<&[u8]> = inputs.iter().map(|v| v.as_slice()).collect();
+    let slices: Vec<&[u8]> = inputs.iter().map(Vec::as_slice).collect();
     hash_batch(algorithm, &slices)
 }

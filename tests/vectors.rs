@@ -192,7 +192,7 @@ fn sha3_256_matches_reference_crate() {
     }
 }
 
-#[cfg(feature = "sha3")]
+#[cfg(all(feature = "sha2", feature = "sha3"))]
 #[test]
 fn sha3_256_differs_from_sha256() {
     // This is the property the manifest correctness of Digest relies on:

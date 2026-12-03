@@ -31,6 +31,7 @@ use alloc::{
     format,
     string::{String, ToString},
 };
+use core::hash::{Hash, Hasher as CoreHasher};
 
 #[cfg(feature = "alloc")]
 use crate::algorithm::id::HashAlgorithm;
@@ -57,11 +58,35 @@ use super::framing::framed_update;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DomainTag(TagRepr);
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone)]
 enum TagRepr {
     Static(&'static str),
     #[cfg(feature = "alloc")]
     Owned(String),
+}
+
+impl TagRepr {
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Static(s) => s,
+            #[cfg(feature = "alloc")]
+            Self::Owned(s) => s.as_str(),
+        }
+    }
+}
+
+impl PartialEq for TagRepr {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for TagRepr {}
+
+impl Hash for TagRepr {
+    fn hash<H: CoreHasher>(&self, state: &mut H) {
+        self.as_str().hash(state);
+    }
 }
 
 const fn contains_colon(bytes: &[u8]) -> bool {
@@ -92,10 +117,7 @@ impl DomainTag {
     ///   `"<algo>:<tag>:<hex>"` ambiguous.
     pub const fn new(tag: &'static str) -> Self {
         assert!(!tag.is_empty(), "DomainTag: tag must not be empty");
-        assert!(
-            !contains_colon(tag.as_bytes()),
-            "DomainTag: tag must not contain ':'"
-        );
+        assert!(!contains_colon(tag.as_bytes()), "DomainTag: tag must not contain ':'");
         Self(TagRepr::Static(tag))
     }
 
@@ -128,11 +150,7 @@ impl DomainTag {
 
     /// Access the tag as a string slice.
     pub fn as_str(&self) -> &str {
-        match &self.0 {
-            TagRepr::Static(s) => s,
-            #[cfg(feature = "alloc")]
-            TagRepr::Owned(s) => s.as_str(),
-        }
+        self.0.as_str()
     }
 
     /// Access the tag as bytes.

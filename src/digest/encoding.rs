@@ -71,5 +71,5 @@ pub fn encode_hex(digest: &Digest) -> String {
 fn lower_nibble(n: u8) -> char {
     debug_assert!(n < 16);
     // 0..=9 -> '0'..='9' ; 10..=15 -> 'a'..='f'
-    (b'0' + n + if n < 10 { 0 } else { b'a' - b'0' - 10 }) as char
+    char::from(b'0' + n + if n < 10 { 0 } else { b'a' - b'0' - 10 })
 }

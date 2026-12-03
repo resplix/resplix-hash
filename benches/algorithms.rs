@@ -5,7 +5,9 @@
 //! Run with:
 //!     cargo bench --features full --bench algorithms
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::{hash, HashAlgorithm};
 
 fn enabled_algorithms() -> Vec<HashAlgorithm> {
@@ -35,13 +37,9 @@ fn bench_algorithms(c: &mut Criterion) {
         group.throughput(Throughput::Bytes(size as u64));
 
         for &algo in &algos {
-            group.bench_with_input(
-                BenchmarkId::from_parameter(algo.as_str()),
-                &input,
-                |b, data| {
-                    b.iter(|| hash(algo, black_box(data)).unwrap());
-                },
-            );
+            group.bench_with_input(BenchmarkId::from_parameter(algo.as_str()), &input, |b, data| {
+                b.iter(|| hash(algo, black_box(data)).unwrap());
+            });
         }
 
         group.finish();

@@ -57,7 +57,8 @@ fn matches_sha256sum_golden_vectors() {
         let formatted = format_gnu_checksum_line(&digest, filename);
         assert_eq!(formatted, *expected_line);
 
-        let (parsed, parsed_path) = parse_gnu_checksum_line(HashAlgorithm::Sha256, &formatted).unwrap();
+        let (parsed, parsed_path) =
+            parse_gnu_checksum_line(HashAlgorithm::Sha256, &formatted).unwrap();
         assert_eq!(parsed_path, *filename);
         assert_eq!(parsed, digest);
     }

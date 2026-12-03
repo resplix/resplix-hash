@@ -27,11 +27,12 @@ fn active_algorithms() -> Vec<HashAlgorithm> {
     v
 }
 
+#[allow(clippy::cast_possible_truncation)]
 fn sample_inputs() -> Vec<Vec<u8>> {
     (0..50u8)
         .map(|i| {
-            let len = (i as usize * 17) % 257;
-            (0..len).map(|j| (i.wrapping_add(j as u8))).collect()
+            let len = (usize::from(i) * 17) % 257;
+            (0..len).map(|j| i.wrapping_add(j as u8)).collect()
         })
         .collect()
 }
@@ -43,24 +44,24 @@ fn sample_inputs() -> Vec<Vec<u8>> {
 #[test]
 fn sequential_batch_matches_one_at_a_time() {
     let owned = sample_inputs();
-    let slices: Vec<&[u8]> = owned.iter().map(|v| v.as_slice()).collect();
+    let slices: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
 
     for algo in active_algorithms() {
         let one_by_one: Vec<_> = slices.iter().map(|s| hash(algo, s).unwrap()).collect();
         let batched = hash_batch(algo, &slices).unwrap();
-        assert_eq!(one_by_one, batched, "batch mismatch for {}", algo);
+        assert_eq!(one_by_one, batched, "batch mismatch for {algo}");
     }
 }
 
 #[test]
 fn owned_batch_matches_borrowed_batch() {
     let owned = sample_inputs();
-    let slices: Vec<&[u8]> = owned.iter().map(|v| v.as_slice()).collect();
+    let slices: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
 
     for algo in active_algorithms() {
         let a = hash_batch(algo, &slices).unwrap();
         let b = hash_batch_owned(algo, owned.clone()).unwrap();
-        assert_eq!(a, b, "owned vs borrowed mismatch for {}", algo);
+        assert_eq!(a, b, "owned vs borrowed mismatch for {algo}");
     }
 }
 
@@ -89,7 +90,7 @@ fn batch_preserves_input_order() {
         let digests = hash_batch(algo, inputs).unwrap();
         for (i, input) in inputs.iter().enumerate() {
             let expected = hash(algo, input).unwrap();
-            assert_eq!(digests[i], expected, "position {} wrong for {}", i, algo);
+            assert_eq!(digests[i], expected, "position {i} wrong for {algo}");
         }
     }
 }
@@ -102,12 +103,12 @@ fn batch_preserves_input_order() {
 #[test]
 fn parallel_matches_sequential() {
     let owned = sample_inputs();
-    let slices: Vec<&[u8]> = owned.iter().map(|v| v.as_slice()).collect();
+    let slices: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
 
     for algo in active_algorithms() {
         let sequential = hash_batch(algo, &slices).unwrap();
         let parallel = hash_batch_parallel(algo, &slices).unwrap();
-        assert_eq!(sequential, parallel, "parallel mismatch for {}", algo);
+        assert_eq!(sequential, parallel, "parallel mismatch for {algo}");
     }
 }
 
@@ -116,10 +117,7 @@ fn parallel_matches_sequential() {
 fn parallel_empty_is_ok() {
     for algo in active_algorithms() {
         let empty: &[&[u8]] = &[];
-        assert_eq!(
-            hash_batch_parallel(algo, empty).unwrap(),
-            Vec::new()
-        );
+        assert_eq!(hash_batch_parallel(algo, empty).unwrap(), Vec::new());
     }
 }
 
@@ -127,13 +125,16 @@ fn parallel_empty_is_ok() {
 #[test]
 fn parallel_preserves_input_order() {
     let owned = sample_inputs();
-    let slices: Vec<&[u8]> = owned.iter().map(|v| v.as_slice()).collect();
+    let slices: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
 
     for algo in active_algorithms() {
         let parallel = hash_batch_parallel(algo, &slices).unwrap();
         for (i, input) in slices.iter().enumerate() {
             let expected = hash(algo, input).unwrap();
-            assert_eq!(parallel[i], expected, "parallel position {} wrong for {}", i, algo);
+            assert_eq!(
+                parallel[i], expected,
+                "parallel position {i} wrong for {algo}"
+            );
         }
     }
 }
@@ -148,7 +149,10 @@ fn sequential_batch_sha256_disabled() {
     let empty: &[&[u8]] = &[];
     match hash_batch(HashAlgorithm::Sha256, empty) {
         Err(HashError::AlgorithmNotEnabled { .. }) => {}
-        other => panic!("expected AlgorithmNotEnabled, got {:?}", other.map(|_| "Vec<Digest>")),
+        other => panic!(
+            "expected AlgorithmNotEnabled, got {:?}",
+            other.map(|_| "Vec<Digest>")
+        ),
     }
 }
 
@@ -158,6 +162,9 @@ fn parallel_batch_sha256_disabled() {
     let empty: &[&[u8]] = &[];
     match hash_batch_parallel(HashAlgorithm::Sha256, empty) {
         Err(HashError::AlgorithmNotEnabled { .. }) => {}
-        other => panic!("expected AlgorithmNotEnabled, got {:?}", other.map(|_| "Vec<Digest>")),
+        other => panic!(
+            "expected AlgorithmNotEnabled, got {:?}",
+            other.map(|_| "Vec<Digest>")
+        ),
     }
 }

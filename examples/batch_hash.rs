@@ -10,12 +10,7 @@ use resplix_hash::execution::hash_batch;
 use resplix_hash::{encode, HashAlgorithm};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let items: &[&[u8]] = &[
-        b"chunk-0001",
-        b"chunk-0002",
-        b"chunk-0003",
-        b"chunk-0004",
-    ];
+    let items: &[&[u8]] = &[b"chunk-0001", b"chunk-0002", b"chunk-0003", b"chunk-0004"];
 
     let seq = hash_batch(HashAlgorithm::Sha256, items)?;
     for (idx, digest) in seq.iter().enumerate() {

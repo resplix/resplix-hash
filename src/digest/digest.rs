@@ -108,12 +108,12 @@ impl Digest {
 
     /// Raw digest bytes.
     pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes[..self.len as usize]
+        &self.bytes[..usize::from(self.len)]
     }
 
     /// Byte length of the digest.
     pub fn len(&self) -> usize {
-        self.len as usize
+        usize::from(self.len)
     }
 
     /// Return `true` if the digest has zero byte length.

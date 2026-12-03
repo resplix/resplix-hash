@@ -5,9 +5,10 @@
 //! Run with:
 //!     cargo bench --features full --bench streaming
 
+use std::hint::black_box;
 use std::io::Cursor;
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::{hash_reader_with_chunk_size, HashAlgorithm, Hasher};
 
 fn enabled_algorithms() -> Vec<HashAlgorithm> {

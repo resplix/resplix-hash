@@ -75,9 +75,7 @@ pub fn xof_reader(
 ) -> Result<Box<dyn XofReader>, HashError> {
     match algorithm {
         #[cfg(feature = "blake3")]
-        HashAlgorithm::Blake3 => {
-            Ok(Box::new(Blake3XofReader::new(input)))
-        }
+        HashAlgorithm::Blake3 => Ok(Box::new(Blake3XofReader::new(input))),
         #[allow(unreachable_patterns)]
         other => Err(HashError::AlgorithmNotEnabled {
             algorithm: other.as_str(),

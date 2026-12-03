@@ -29,11 +29,7 @@ fn different_domains_produce_different_digests() {
     for algo in algorithms() {
         let a = hash_with_domain(algo, &tag_a, input).unwrap();
         let b = hash_with_domain(algo, &tag_b, input).unwrap();
-        assert_ne!(
-            a.as_bytes(),
-            b.as_bytes(),
-            "domain tags did not separate for {algo}"
-        );
+        assert_ne!(a.as_bytes(), b.as_bytes(), "domain tags did not separate for {algo}");
         assert_eq!(a.len(), b.len());
         assert_eq!(a.algorithm(), algo);
         assert_eq!(b.algorithm(), algo);
@@ -87,11 +83,7 @@ fn framing_disambiguates_boundaries() {
     for algo in algorithms() {
         let a = hash_fields(algo, &tag, &[b"a", b"bc"]).unwrap();
         let b = hash_fields(algo, &tag, &[b"ab", b"c"]).unwrap();
-        assert_ne!(
-            a.as_bytes(),
-            b.as_bytes(),
-            "framing boundary not distinguished for {algo}"
-        );
+        assert_ne!(a.as_bytes(), b.as_bytes(), "framing boundary not distinguished for {algo}");
         assert_eq!(a.domain(), Some(&tag));
     }
 }
