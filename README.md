@@ -3,162 +3,186 @@
 A modular, algorithm-agile hashing library for content-addressed storage,
 data integrity, Merkle trees, and distributed infrastructure.
 
-`resplix-hash` aims to provide a consistent Rust interface over established
-hashing algorithms, with an emphasis on correctness, streaming workloads,
-algorithm identity, and integration into storage systems.
-
-The project is being designed as foundational infrastructure for systems
-such as content-addressed storage, data transfer verification, and
-authenticated data structures.
+`resplix-hash` provides a consistent, `no_std`-capable Rust interface over
+established hashing algorithms, with explicit algorithm identity, optional
+domain separation embedded directly in `Digest`, streaming I/O helpers, XOF
+support, and parallel batch execution.
 
 > The goal is not to invent new cryptographic primitives. The goal is to
 > make established algorithms composable and reliable across infrastructure.
 
-## Design goals
+## Supported Algorithms
 
-- **Algorithm agility** — support multiple hashing algorithms through a
-  consistent interface.
-- **Explicit algorithm identity** — digests must identify the algorithm that
-  produced them.
-- **Streaming-first** — hash large files and data streams without requiring
-  the entire input to reside in memory.
-- **Correctness** — test against official vectors and verify incremental
-  hashing behavior.
-- **Composable primitives** — support integration with Merkle trees,
-  content-addressed storage, and data integrity workflows.
-- **Feature modularity** — allow consumers to enable only the algorithms
-  and functionality they need.
-- **Predictable performance** — benchmark throughput, latency, and
-  allocation behavior across algorithms and input sizes.
-- **No custom cryptography** — rely on established, maintained
-  implementations rather than implementing cryptographic algorithms from
-  scratch.
+| Algorithm | Variant | Wire ID | Output | Cryptographic | XOF | Feature Flag |
+|---|---|---|---|---|---|---|
+| SHA-256 | `HashAlgorithm::Sha256` | `sha256` | 32 bytes | Yes | No | `sha2` |
+| SHA-512 | `HashAlgorithm::Sha512` | `sha512` | 64 bytes | Yes | No | `sha2` |
+| SHA3-256 | `HashAlgorithm::Sha3_256` | `sha3-256` | 32 bytes | Yes | No | `sha3` |
+| BLAKE3 | `HashAlgorithm::Blake3` | `blake3` | 32 bytes (extensible) | Yes | Yes | `blake3` |
+| CRC-32C | `HashAlgorithm::Crc32c` | `crc32c` | 4 bytes (big-endian) | **No** (checksum) | No | `checksum` |
 
-## Planned algorithm families
+Cryptographic hashes and checksums serve different purposes. Query
+`algo.capabilities()` or `algo.metadata()` before using an algorithm in a
+security-sensitive path.
 
-The exact initial supported set will be finalized during API design.
+## Feature Flags
 
-| Family | Planned algorithms | Intended use |
+By default (`default = []`), `resplix-hash` builds in `no_std` mode with no
+algorithms enabled so consumers only compile what they explicitly request.
+
+| Feature | Enables | Notes |
 |---|---|---|
-| Cryptographic hashes | SHA-256, SHA-512, SHA-3, BLAKE3 | Integrity, content IDs, Merkle trees |
-| Checksums | CRC32C and additional CRC variants | Accidental corruption detection |
-| Non-cryptographic hashes | xxHash and similar algorithms | Internal indexing and performance-sensitive workloads |
-| Legacy algorithms | MD5 and SHA-1, if included | Compatibility and migration only |
+| `default` | *(none)* | Pure `no_std` core types (`HashAlgorithm`, `Digest`, `Capabilities`, `traits`) |
+| `alloc` | `HashError` string variants, `hash`, `Hasher`, `encode`/`parse`, `domain`, `execution`, `xof` | Usable in `no_std + alloc` environments |
+| `std` | `alloc`, `io` (`hash_reader`, `hash_file`), `std::error::Error` impl | Standard library file and reader streaming |
+| `sha2` | `Sha256`, `Sha512` | Wraps the `sha2` crate |
+| `sha3` | `Sha3_256` | Wraps the `sha3` crate |
+| `blake3` | `Blake3` (fixed-output + XOF) | Wraps the `blake3` crate |
+| `checksum` | `Crc32c` | Wraps the `crc32c` crate |
+| `parallel` | `execution::hash_batch_parallel` | Implies `std`; uses `rayon` |
+| `serde` | `Serialize` / `Deserialize` for `Digest` | Implies `alloc`; serializes as canonical string |
+| `full` | `std`, `sha2`, `sha3`, `blake3`, `checksum`, `parallel`, `serde` | Recommended bundle for application code |
 
-Cryptographic hashes, checksums, and non-cryptographic hashes serve
-different purposes. They will not be presented as interchangeable
-security mechanisms.
+Add `resplix-hash` to `Cargo.toml`:
 
-## Planned capabilities
+```toml
+[dependencies]
+resplix-hash = { version = "0.1", features = ["full"] }
+```
 
-- One-shot hashing
-- Incremental and streaming hashing
-- Algorithm-aware digest representation
-- Digest byte and hexadecimal conversion
-- Runtime algorithm selection
-- Compile-time feature selection
-- Official test vectors
-- Streaming equivalence tests
-- Benchmark suite
-- Stable, documented digest serialization
-- Domain-separated hashing for structured data
-- Integration support for Merkle trees and content-addressed storage
+## Quick Start
 
-## Roadmap
+### One-Shot Hashing and Constant-Time Verification
 
-The roadmap is intentionally staged. The public API and serialized digest
-format should be designed before they become compatibility commitments.
+```rust
+use resplix_hash::{encode, hash, parse, verify, HashAlgorithm};
 
-### Phase 1 — Foundation
+let digest = hash(HashAlgorithm::Sha256, b"hello world").unwrap();
+let wire = encode(&digest);
+// "sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
 
-- [ ] Define crate goals, scope, and security boundaries
-- [ ] Establish Rust edition, MSRV, and dependency policy
-- [ ] Design algorithm identifiers
-- [ ] Design the digest representation
-- [ ] Design the hashing interface
-- [ ] Define error handling and feature flags
+let parsed = parse(&wire).unwrap();
+verify(b"hello world", &parsed).unwrap();
+```
 
-### Phase 2 — Initial algorithms
+### Incremental Streaming and Files
 
-- [ ] SHA-256
-- [ ] BLAKE3
-- [ ] SHA-512
-- [ ] CRC32C
-- [ ] Add algorithms through independent feature flags
+```rust
+use std::io::Cursor;
+use resplix_hash::{hash_reader, HashAlgorithm, Hasher};
 
-### Phase 3 — Correctness and compatibility
+let mut hasher = Hasher::new(HashAlgorithm::Sha256).unwrap();
+hasher.update(b"hello ");
+hasher.update(b"world");
+let streamed = hasher.finalize().unwrap();
 
-- [ ] Official test vectors for every algorithm
-- [ ] Empty-input and large-input tests
-- [ ] Incremental hashing equivalence tests
-- [ ] Digest serialization and parsing tests
-- [ ] Compatibility tests for documented formats
-- [ ] Fuzz digest parsing and serialization
+let mut cursor = Cursor::new(b"hello world");
+let from_reader = hash_reader(HashAlgorithm::Sha256, &mut cursor).unwrap();
+assert_eq!(streamed, from_reader);
+```
 
-### Phase 4 — Performance
+### Domain-Separated Hashing & Self-Describing Wire Format
 
-- [ ] Criterion benchmark suite
-- [ ] Small-input latency benchmarks
-- [ ] Large-input throughput benchmarks
-- [ ] Streaming benchmarks
-- [ ] Allocation and memory-use evaluation
-- [ ] Compare algorithm performance on supported targets
+`DomainTag` prevents cross-protocol collisions, and `hash_fields` frames each
+field with its length so `["a", "bc"]` never collides with `["ab", "c"]`.
+Domain-tagged digests embed their tag in the canonical three-segment wire
+format:
 
-### Phase 5 — Structured hashing
+```text
+Plain digest:         <algorithm>:<lowercase-hex>
+Domain-tagged digest: <algorithm>:<domain-tag>:<lowercase-hex>
+```
 
-- [ ] Domain separation
-- [ ] Unambiguous structured-input framing
-- [ ] Hashing support for chunks and manifests
-- [ ] Define safe composition rules for Merkle-tree use
+```rust
+use resplix_hash::{
+    encode, hash_fields, hash_with_domain, parse, verify, DomainTag, HashAlgorithm,
+};
 
-### Phase 6 — Infrastructure integration
+let file_tag = DomainTag::new("resplix.file.v1");
+let digest = hash_with_domain(HashAlgorithm::Sha256, &file_tag, b"file-bytes").unwrap();
 
-- [ ] Integrate with the Resplix Merkle proof implementation
-- [ ] Support content-addressed storage workflows
-- [ ] Evaluate file and byte-range integrity use cases
-- [ ] Evaluate multi-cloud transfer verification
-- [ ] Document interoperability with provider checksums
+// Serializes as "sha256:resplix.file.v1:<64 hex chars>"
+let wire = encode(&digest);
+let parsed = parse(&wire).unwrap();
+assert_eq!(parsed.domain(), Some(&file_tag));
+verify(b"file-bytes", &parsed).unwrap();
 
-### Phase 7 — Stability
+// Structured multi-field hashing
+let entry_tag = DomainTag::new("resplix.manifest-entry.v1");
+let entry = hash_fields(HashAlgorithm::Blake3, &entry_tag, &[b"path/to/file", b"payload"]).unwrap();
+assert_eq!(entry.domain(), Some(&entry_tag));
+```
 
-- [ ] Review public API and compatibility guarantees
-- [ ] Document algorithm security considerations
-- [ ] Establish release and versioning policy
-- [ ] Publish crate documentation
-- [ ] Prepare crates.io release
+### Extendable-Output Functions (XOF)
 
-## Security considerations
+```rust
+use resplix_hash::xof::{hash_xof, xof_reader};
+use resplix_hash::HashAlgorithm;
 
-A digest alone does not establish who created the data or whether the
-digest itself can be trusted.
+let mut out = [0u8; 64];
+hash_xof(HashAlgorithm::Blake3, b"seed", &mut out).unwrap();
 
-Applications requiring authenticity may need keyed hashing, a MAC,
-digital signatures, authenticated metadata, or a trusted channel.
+let mut reader = xof_reader(HashAlgorithm::Blake3, b"seed").unwrap();
+let mut streamed = [0u8; 64];
+reader.fill(&mut streamed[..16]).unwrap();
+reader.fill(&mut streamed[16..]).unwrap();
+assert_eq!(out, streamed);
+```
 
-Algorithm availability does not imply regulatory approval or certification.
-For example, applications with FIPS requirements must evaluate the
-specific cryptographic module and operating environment they use.
+### Batch and Parallel Execution
 
-This library will document the intended security properties and
-limitations of each supported algorithm.
+```rust
+use resplix_hash::execution::{hash_batch, hash_batch_parallel};
+use resplix_hash::HashAlgorithm;
 
-## Non-goals
+let chunks: &[&[u8]] = &[b"chunk-1", b"chunk-2", b"chunk-3"];
+let seq = hash_batch(HashAlgorithm::Blake3, chunks).unwrap();
+let par = hash_batch_parallel(HashAlgorithm::Blake3, chunks).unwrap();
+assert_eq!(seq, par);
+```
 
-- Inventing new cryptographic algorithms
-- Replacing cryptographic libraries or certification processes
-- Treating checksums as protection against malicious modification
-- Providing a complete Merkle-tree or storage engine in the hashing crate
-- Guaranteeing compliance with a regulatory framework merely by using
-  a supported hash algorithm
+### Algorithm Capabilities
 
-## Status
+```rust
+use resplix_hash::{Capabilities, Capability, HashAlgorithm};
 
-Early design stage.
+assert!(HashAlgorithm::Sha256.capabilities().contains(Capability::Cryptographic));
+assert!(!HashAlgorithm::Crc32c.capabilities().contains(Capability::Cryptographic));
 
-The API, supported algorithms, feature flags, and serialized digest
-format are not finalized. Breaking changes should be expected before
-the first stable release.
+let required = Capabilities::CRYPTOGRAPHIC | Capabilities::EXTENDABLE_OUTPUT;
+assert!(HashAlgorithm::Blake3.capabilities().supports_all(required));
+```
+
+## Examples & Benchmarks
+
+```bash
+cargo run --example basic_hash --features "std sha2"
+cargo run --example streaming --features "std sha2"
+cargo run --example batch_hash --features "std sha2 parallel"
+cargo run --example xof --features "std blake3"
+
+cargo bench --all-features
+```
+
+## Security Considerations
+
+- **Checksums are not security primitives:** `HashAlgorithm::Crc32c` only detects
+  accidental corruption.
+- **Digests do not authenticate origin:** Applications needing authenticity must
+  combine hashing with a MAC, signature, or authenticated metadata.
+- **No `unsafe` code:** `#![forbid(unsafe_code)]` is enforced across the crate.
+
+See [SECURITY.md](SECURITY.md) for full details and vulnerability reporting.
+
+## Minimum Supported Rust Version (MSRV)
+
+Rust **1.75.0**. MSRV compatibility is verified in CI.
 
 ## License
 
-License to be selected before the first public release.
+Licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT License ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
