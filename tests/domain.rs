@@ -6,6 +6,7 @@
 
 use resplix_hash::{hash, hash_fields, hash_with_domain, verify, DomainTag, HashAlgorithm};
 
+#[allow(clippy::vec_init_then_push)]
 fn algorithms() -> Vec<HashAlgorithm> {
     #[allow(unused_mut)]
     let mut v = Vec::new();

@@ -10,6 +10,7 @@ use std::hint::black_box;
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use resplix_hash::{hash, HashAlgorithm};
 
+#[allow(clippy::vec_init_then_push)]
 fn enabled_algorithms() -> Vec<HashAlgorithm> {
     #[allow(unused_mut)]
     let mut algos = Vec::new();

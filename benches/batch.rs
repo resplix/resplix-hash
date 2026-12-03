@@ -16,11 +16,20 @@ use resplix_hash::execution::hash_batch_parallel;
 
 use resplix_hash::HashAlgorithm;
 
+fn make_inputs(count: usize, size: usize) -> Vec<Vec<u8>> {
+    (0u8..=255)
+        .cycle()
+        .take(count)
+        .map(|b| vec![b; size])
+        .collect()
+}
+
+#[allow(clippy::vec_init_then_push)]
 fn bench_batch(c: &mut Criterion) {
     let inputs_by_size: Vec<(usize, Vec<Vec<u8>>)> = vec![
-        (64, (0u8..=255).cycle().take(1_000).map(|b| vec![b; 64]).collect()),
-        (4096, (0u8..=255).cycle().take(100).map(|b| vec![b; 4096]).collect()),
-        (1 << 20, (0u8..=255).cycle().take(10).map(|b| vec![b; 1 << 20]).collect()),
+        (64, make_inputs(1_000, 64)),
+        (4096, make_inputs(100, 4096)),
+        (1 << 20, make_inputs(10, 1 << 20)),
     ];
 
     let algorithms: Vec<HashAlgorithm> = {

@@ -13,6 +13,7 @@ use std::io::Cursor;
 use resplix_hash::{hash, hash_reader, hash_reader_with_chunk_size, HashAlgorithm, Hasher};
 
 /// All algorithms that are compiled in and have a fixed-length output.
+#[allow(clippy::vec_init_then_push)]
 fn active_algorithms() -> Vec<HashAlgorithm> {
     #[allow(unused_mut)]
     let mut v = Vec::new();

@@ -10,6 +10,7 @@ use resplix_hash::{hash, HashAlgorithm, HashError};
 #[cfg(feature = "parallel")]
 use resplix_hash::execution::hash_batch_parallel;
 
+#[allow(clippy::vec_init_then_push)]
 fn active_algorithms() -> Vec<HashAlgorithm> {
     #[allow(unused_mut)]
     let mut v = Vec::new();
