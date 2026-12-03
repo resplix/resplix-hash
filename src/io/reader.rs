@@ -27,7 +27,7 @@ pub const DEFAULT_CHUNK_SIZE: usize = 64 * 1024;
 /// the digest.
 ///
 /// Reads in [`DEFAULT_CHUNK_SIZE`] chunks and feeds them to a
-/// [`Hasher`]. Memory usage is O(chunk_size), independent of input
+/// [`Hasher`]. Memory usage is `O(chunk_size)`, independent of input
 /// length.
 ///
 /// # Errors
