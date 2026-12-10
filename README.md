@@ -5,7 +5,7 @@ data integrity, Merkle trees, and distributed infrastructure.
 
 `resplix-hash` wraps established Rust cryptographic and checksum crates behind
 a uniform, self-describing `Digest` type, streaming `Hasher`, domain-separated
-framing, XOF readers, and optional `rayon` batch parallelism — with strict
+framing, XOF readers, and optional `rayon` batch parallelism, with strict
 feature gating and `no_std` support.
 
 ## Why `resplix-hash`?
